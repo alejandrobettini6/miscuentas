@@ -1,6 +1,7 @@
 import { DEFAULT_SETTINGS, FIXED_CATEGORIES } from '@/constants/categories'
 import {
   AccountType,
+  AiProvider,
   Category,
   Currency,
   MonthMode,
@@ -13,6 +14,8 @@ const CURRENCY_VALUES = new Set<string>(Object.values(Currency))
 const FIXED_SET = new Set<Category>(FIXED_CATEGORIES)
 const MONTH_MODE_VALUES = new Set<string>(Object.values(MonthMode))
 const SUMMARY_MODE_VALUES = new Set<string>(Object.values(SummaryDisplayMode))
+const AI_PROVIDER_VALUES = new Set<string>(Object.values(AiProvider))
+const DEFAULT_REPORT_MONTHS: [number, number, number, number] = [4, 7, 10, 1]
 
 export function normalizeEnabledAccounts(raw: unknown): AccountType[] {
   const list = Array.isArray(raw)
@@ -94,6 +97,14 @@ export function createDefaultSettings(userId: string, now = new Date()): Setting
     tripsModuleEnabled: true,
     savingsLocations: [...DEFAULT_SETTINGS.savingsLocations],
     savingsBalances: { ...DEFAULT_SETTINGS.savingsBalances },
+    quarterlyReportDay: DEFAULT_SETTINGS.quarterlyReportDay,
+    quarterlyReportMonths: [...DEFAULT_SETTINGS.quarterlyReportMonths] as [
+      number,
+      number,
+      number,
+      number,
+    ],
+    aiProvider: DEFAULT_SETTINGS.aiProvider,
     updatedAt: now.toISOString(),
   }
 }
@@ -124,6 +135,9 @@ export function normalizeSettings(
     tripsModuleEnabled: Boolean(raw.tripsModuleEnabled),
     savingsLocations: normalizeSavingsLocations(raw.savingsLocations),
     savingsBalances: normalizeSavingsBalances(raw.savingsBalances),
+    quarterlyReportDay: normalizeReportDay(raw.quarterlyReportDay),
+    quarterlyReportMonths: normalizeReportMonths(raw.quarterlyReportMonths),
+    aiProvider: normalizeAiProvider(raw.aiProvider),
     updatedAt: raw.updatedAt ?? new Date().toISOString(),
   }
 }
@@ -197,8 +211,46 @@ export function mergeSettingsUpdate(
       input.savingsBalances !== undefined
         ? normalizeSavingsBalances(input.savingsBalances)
         : current.savingsBalances,
+    quarterlyReportDay:
+      input.quarterlyReportDay !== undefined
+        ? normalizeReportDay(input.quarterlyReportDay)
+        : current.quarterlyReportDay,
+    quarterlyReportMonths:
+      input.quarterlyReportMonths !== undefined
+        ? normalizeReportMonths(input.quarterlyReportMonths)
+        : current.quarterlyReportMonths,
+    aiProvider:
+      input.aiProvider !== undefined
+        ? normalizeAiProvider(input.aiProvider)
+        : current.aiProvider,
     updatedAt: new Date().toISOString(),
   }
+}
+
+export function normalizeReportDay(raw: unknown): number {
+  const value = Number(raw)
+  if (!Number.isInteger(value) || value < 1 || value > 28) {
+    return DEFAULT_SETTINGS.quarterlyReportDay
+  }
+  return value
+}
+
+export function normalizeReportMonths(
+  raw: unknown,
+): [number, number, number, number] {
+  if (!Array.isArray(raw) || raw.length !== 4) return [...DEFAULT_REPORT_MONTHS]
+  const months = raw.map((item) => Number(item))
+  if (months.some((month) => !Number.isInteger(month) || month < 1 || month > 12)) {
+    return [...DEFAULT_REPORT_MONTHS]
+  }
+  return months as [number, number, number, number]
+}
+
+export function normalizeAiProvider(raw: unknown): AiProvider {
+  if (typeof raw === 'string' && AI_PROVIDER_VALUES.has(raw)) {
+    return raw as AiProvider
+  }
+  return AiProvider.GEMINI
 }
 
 function normalizeSavingsLocations(raw: unknown): string[] {

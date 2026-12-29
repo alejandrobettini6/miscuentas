@@ -97,3 +97,9 @@ export enum OfflineOperationStatus {
   PENDING = 'PENDING',
   FAILED = 'FAILED',
 }
+
+/** Proveedor de IA para el análisis de reportes trimestrales. */
+export enum AiProvider {
+  GEMINI = 'gemini',
+  OPENAI = 'openai',
+}

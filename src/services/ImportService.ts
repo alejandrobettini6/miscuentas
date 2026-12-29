@@ -1,5 +1,5 @@
 import { FIXED_CATEGORIES } from '@/constants/categories'
-import { AccountType, Category, Currency, MonthMode, PeriodStatus } from '@/types/enums'
+import { AccountType, AiProvider, Category, Currency, MonthMode, PeriodStatus } from '@/types/enums'
 import type {
   Expense,
   ImportAccountsPayload,
@@ -113,6 +113,9 @@ export class ImportService {
       tripsModuleEnabled: Boolean(settingsRaw.tripsModuleEnabled ?? true),
       savingsLocations: [],
       savingsBalances: {},
+      quarterlyReportDay: 10,
+      quarterlyReportMonths: [4, 7, 10, 1],
+      aiProvider: AiProvider.GEMINI,
       updatedAt: new Date().toISOString(),
     }
 

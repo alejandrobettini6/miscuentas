@@ -5,7 +5,7 @@ import {
   mergeSettingsUpdate,
   normalizeSettings,
 } from '@/services/SettingsDefaults'
-import { MonthMode } from '@/types/enums'
+import { AiProvider, MonthMode } from '@/types/enums'
 import type { Settings, UpdateSettingsInput } from '@/types/models'
 import type { SettingsRepository } from '../interfaces'
 
@@ -26,6 +26,9 @@ interface SettingsRow {
   trips_module_enabled?: boolean | null
   savings_locations?: string[] | Record<string, unknown> | null
   savings_balances?: Record<string, number> | null
+  quarterly_report_day?: number | null
+  quarterly_report_months?: number[] | null
+  ai_provider?: string | null
   updated_at: string
 }
 
@@ -51,6 +54,11 @@ function mapRow(row: SettingsRow): Settings {
         row.savings_balances && typeof row.savings_balances === 'object'
           ? (row.savings_balances as Record<string, number>)
           : {},
+      quarterlyReportDay: row.quarterly_report_day ?? undefined,
+      quarterlyReportMonths: Array.isArray(row.quarterly_report_months)
+        ? (row.quarterly_report_months as Settings['quarterlyReportMonths'])
+        : undefined,
+      aiProvider: (row.ai_provider as AiProvider | null) ?? undefined,
       updatedAt: row.updated_at,
     },
     row.user_id,
@@ -59,7 +67,12 @@ function mapRow(row: SettingsRow): Settings {
 
 function toRow(
   settings: Settings,
-  options?: { includeIncomeSources?: boolean; includeTripsModule?: boolean; includeSavings?: boolean },
+  options?: {
+    includeIncomeSources?: boolean
+    includeTripsModule?: boolean
+    includeSavings?: boolean
+    includeQuarterlyReports?: boolean
+  },
 ) {
   const row: Record<string, unknown> = {
     user_id: settings.userId,
@@ -90,6 +103,12 @@ function toRow(
     row.savings_balances = settings.savingsBalances
   }
 
+  if (options?.includeQuarterlyReports !== false) {
+    row.quarterly_report_day = settings.quarterlyReportDay
+    row.quarterly_report_months = settings.quarterlyReportMonths
+    row.ai_provider = settings.aiProvider
+  }
+
   return row
 }
 
@@ -104,8 +123,10 @@ async function writeSettingsRow(
     includeIncomeSources?: boolean
     includeTripsModule?: boolean
     includeSavings?: boolean
+    includeQuarterlyReports?: boolean
   }> = [
     {},
+    { includeQuarterlyReports: false },
     { includeIncomeSources: false },
     { includeTripsModule: false },
     { includeSavings: false },
@@ -113,6 +134,12 @@ async function writeSettingsRow(
     { includeIncomeSources: false, includeSavings: false },
     { includeTripsModule: false, includeSavings: false },
     { includeIncomeSources: false, includeTripsModule: false, includeSavings: false },
+    {
+      includeIncomeSources: false,
+      includeTripsModule: false,
+      includeSavings: false,
+      includeQuarterlyReports: false,
+    },
   ]
 
   let lastError: unknown = null
@@ -134,7 +161,10 @@ async function writeSettingsRow(
         isMissingColumnError(result.error, 'income_sources') ||
         isMissingColumnError(result.error, 'trips_module_enabled') ||
         isMissingColumnError(result.error, 'savings_locations') ||
-        isMissingColumnError(result.error, 'savings_balances')
+        isMissingColumnError(result.error, 'savings_balances') ||
+        isMissingColumnError(result.error, 'quarterly_report_day') ||
+        isMissingColumnError(result.error, 'quarterly_report_months') ||
+        isMissingColumnError(result.error, 'ai_provider')
       ) {
         lastError = result.error
         continue
@@ -151,7 +181,10 @@ async function writeSettingsRow(
       isMissingColumnError(result.error, 'income_sources') ||
       isMissingColumnError(result.error, 'trips_module_enabled') ||
       isMissingColumnError(result.error, 'savings_locations') ||
-      isMissingColumnError(result.error, 'savings_balances')
+      isMissingColumnError(result.error, 'savings_balances') ||
+      isMissingColumnError(result.error, 'quarterly_report_day') ||
+      isMissingColumnError(result.error, 'quarterly_report_months') ||
+      isMissingColumnError(result.error, 'ai_provider')
     ) {
       lastError = result.error
       continue

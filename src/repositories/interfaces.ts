@@ -6,6 +6,7 @@ import type {
   ImportAccountsPayload,
   Income,
   Period,
+  QuarterlyReport,
   Settings,
   Trip,
   TripExpense,
@@ -123,6 +124,13 @@ export interface TripRepository {
 
 export interface ImportRepository {
   replaceAll(userId: string, payload: NormalizedImportPayload): Promise<void>
+}
+
+export interface QuarterlyReportRepository {
+  list(userId: string): Promise<QuarterlyReport[]>
+  upsert(userId: string, report: QuarterlyReport): Promise<QuarterlyReport>
+  markSeen(userId: string, reportId: string, seenAt: string): Promise<void>
+  pruneBeforeYear(userId: string, minYear: number): Promise<void>
 }
 
 export interface NormalizedImportPayload {

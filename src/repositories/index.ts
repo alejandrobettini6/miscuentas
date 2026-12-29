@@ -5,6 +5,7 @@ import { LocalImportRepository } from './local/LocalImportRepository'
 import { LocalIncomeRepository } from './local/LocalIncomeRepository'
 import { LocalPeriodRepository } from './local/LocalPeriodRepository'
 import { LocalSettingsRepository } from './local/LocalSettingsRepository'
+import { LocalQuarterlyReportRepository } from './local/LocalQuarterlyReportRepository'
 import { LocalTripRepository } from './local/LocalTripRepository'
 import { SupabaseAuthRepository } from './supabase/SupabaseAuthRepository'
 import { SupabaseExpenseRepository } from './supabase/SupabaseExpenseRepository'
@@ -12,6 +13,7 @@ import { SupabaseImportRepository } from './supabase/SupabaseImportRepository'
 import { SupabaseIncomeRepository } from './supabase/SupabaseIncomeRepository'
 import { SupabasePeriodRepository } from './supabase/SupabasePeriodRepository'
 import { SupabaseSettingsRepository } from './supabase/SupabaseSettingsRepository'
+import { SupabaseQuarterlyReportRepository } from './supabase/SupabaseQuarterlyReportRepository'
 import { SupabaseTripRepository } from './supabase/SupabaseTripRepository'
 import type {
   AuthRepository,
@@ -19,6 +21,7 @@ import type {
   ImportRepository,
   IncomeRepository,
   PeriodRepository,
+  QuarterlyReportRepository,
   SettingsRepository,
   TripRepository,
 } from './interfaces'
@@ -30,6 +33,7 @@ let incomeRepo: IncomeRepository | null = null
 let periodRepo: PeriodRepository | null = null
 let importRepo: ImportRepository | null = null
 let tripRepo: TripRepository | null = null
+let quarterlyReportRepo: QuarterlyReportRepository | null = null
 
 export function getAuthRepository(): AuthRepository {
   if (!authRepo) {
@@ -99,4 +103,14 @@ export function getTripRepository(): TripRepository {
         : new LocalTripRepository()
   }
   return tripRepo
+}
+
+export function getQuarterlyReportRepository(): QuarterlyReportRepository {
+  if (!quarterlyReportRepo) {
+    quarterlyReportRepo =
+      getDataMode() === 'supabase'
+        ? new SupabaseQuarterlyReportRepository()
+        : new LocalQuarterlyReportRepository()
+  }
+  return quarterlyReportRepo
 }

@@ -2,6 +2,7 @@ import type {
   AccountType,
   Category,
   Currency,
+  AiProvider,
   MonthMode,
   OfflineOperationStatus,
   OfflineOperationType,
@@ -37,6 +38,14 @@ export interface Settings {
   /** Cajitas de ahorro (apps, bancos, cash, etc.). */
   savingsLocations: string[]
   savingsBalances: Record<string, number>
+  /** Día del mes (1–28) en que se genera cada reporte trimestral. */
+  quarterlyReportDay: number
+  /**
+   * Meses de generación (1–12) para Q1, Q2, Q3 y Q4.
+   * Default: abril, julio, octubre y enero.
+   */
+  quarterlyReportMonths: [number, number, number, number]
+  aiProvider: AiProvider
   updatedAt: string
 }
 
@@ -195,6 +204,9 @@ export interface UpdateSettingsInput {
   tripsModuleEnabled?: boolean
   savingsLocations?: string[]
   savingsBalances?: Record<string, number>
+  quarterlyReportDay?: number
+  quarterlyReportMonths?: [number, number, number, number]
+  aiProvider?: AiProvider
 }
 
 export interface SavingsLocationRow {
@@ -282,6 +294,84 @@ export interface UpdateTripExpenseInput {
   originalCurrency: Currency
   originalAmount: number
   customExchangeRate?: number | null
+}
+
+export type QuarterNumber = 1 | 2 | 3 | 4
+
+export interface QuarterlyReportMonth {
+  yearMonth: string
+  label: string
+  totalSpent: number
+  totalIncome: number
+}
+
+export interface QuarterlyReportCategory {
+  key: string
+  label: string
+  category: Category
+  description: string | null
+  isOtrosGrande: boolean
+  total: number
+  totalWhite: number
+  totalCash: number
+}
+
+export interface QuarterlyReportMovement {
+  id: string
+  kind: 'expense' | 'income'
+  yearMonth: string
+  day: number
+  label: string
+  categoryLabel: string
+  accountType: AccountType
+  originalCurrency: Currency
+  originalAmount: number
+  accountingAmount: number
+  exchangeRate: number
+}
+
+export interface QuarterlyReportPayload {
+  accountingCurrency: Currency
+  enabledCurrencies: Currency[]
+  months: QuarterlyReportMonth[]
+  categories: QuarterlyReportCategory[]
+  movements: QuarterlyReportMovement[]
+  totalSpent: number
+  totalIncome: number
+  totalWhite: number
+  totalCash: number
+  totalFixed: number
+  totalVariable: number
+  incomeWhite: number
+  incomeCash: number
+}
+
+export interface QuarterlyReportTopItem {
+  puesto: number
+  nombre: string
+  total: number
+  pct: number
+}
+
+export interface QuarterlyReportAnalysis {
+  top: QuarterlyReportTopItem[]
+  patrones: string[]
+  acciones: string[]
+  ahorroPosible: string
+  provider: AiProvider | 'rules'
+}
+
+export interface QuarterlyReport {
+  id: string
+  userId: string
+  year: number
+  quarter: QuarterNumber
+  periodStart: string
+  periodEnd: string
+  generatedAt: string
+  seenAt: string | null
+  payload: QuarterlyReportPayload
+  analysis: QuarterlyReportAnalysis
 }
 
 export interface ImportAccountsPayload {
