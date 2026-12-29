@@ -83,18 +83,21 @@ export function categoryHintFromPayment(payment: MercadoPagoTestPayment): string
   return unique.length === 1 ? unique[0] : undefined
 }
 
+function addDetailPart(parts: string[], value: string | null | undefined): void {
+  const text = cleanText(value)
+  if (!text) return
+  if (parts.some((part) => part.toLowerCase() === text.toLowerCase())) return
+  parts.push(text)
+}
+
 function detailFromPayment(payment: MercadoPagoTestPayment): string {
+  const parts: string[] = []
   for (const item of orderItems(payment)) {
-    const title = cleanText(item.title)
-    if (title) return title
+    addDetailPart(parts, item.title)
+    addDetailPart(parts, item.description)
   }
-  const description = cleanText(payment.description)
-  if (description) return description
-  for (const item of orderItems(payment)) {
-    const itemDescription = cleanText(item.description)
-    if (itemDescription) return itemDescription
-  }
-  return 'Pago de prueba'
+  addDetailPart(parts, payment.description)
+  return parts.join(' · ') || 'Pago de prueba'
 }
 
 /** Convierte un pago de la cuenta de prueba en el mismo texto que un aviso. */

@@ -1,11 +1,14 @@
 import { getSupabaseConfig } from '@/config/env'
 import { getSupabaseClient } from '@/lib/supabaseClient'
 import { readJson, writeJson } from '@/lib/localStorage'
+import { AccountType, Category, Currency } from '@/types/enums'
 import { createId } from '@/utils/id'
+import type { MercadoPagoNoticeKind } from './parseNotification'
 
 const TOKEN_PREFIX = 'miscuentas:mp_token:'
 const INBOX_PREFIX = 'miscuentas:mp_inbox:'
 const DONE_PREFIX = 'miscuentas:mp_done:'
+const PENDING_PREFIX = 'miscuentas:mp_pending:'
 
 export interface MpNotice {
   id: string
@@ -27,6 +30,24 @@ function inboxKey(userId: string): string {
 
 function doneKey(userId: string): string {
   return `${DONE_PREFIX}${userId}`
+}
+
+function pendingKey(userId: string): string {
+  return `${PENDING_PREFIX}${userId}`
+}
+
+export interface MercadoPagoPendingRecord {
+  noticeId: string
+  externalId: string
+  origin: MpNotice['origin']
+  kind: MercadoPagoNoticeKind
+  amount: number
+  currency: Currency
+  detail: string
+  accountType: AccountType
+  category: Category | null
+  customName: string | null
+  postedAt: string
 }
 
 function randomToken(): string {
@@ -333,4 +354,48 @@ export async function dismissMercadoPagoNotice(
     p_id: notice.id,
     p_status: 'dismissed',
   })
+}
+
+function isPendingRecord(value: unknown): value is MercadoPagoPendingRecord {
+  if (!value || typeof value !== 'object') return false
+  const record = value as Partial<MercadoPagoPendingRecord>
+  return (
+    typeof record.noticeId === 'string' &&
+    typeof record.externalId === 'string' &&
+    (record.origin === 'local' || record.origin === 'remote') &&
+    (record.kind === 'payment' || record.kind === 'transfer') &&
+    typeof record.amount === 'number' &&
+    typeof record.detail === 'string' &&
+    typeof record.postedAt === 'string'
+  )
+}
+
+/** Gastos de Mercado Pago que el usuario dejó para después con "Ahora no". */
+export function listMercadoPagoPending(userId: string): MercadoPagoPendingRecord[] {
+  return readJson<unknown[]>(pendingKey(userId), []).filter(isPendingRecord)
+}
+
+export function isMercadoPagoPending(userId: string, noticeId: string): boolean {
+  return listMercadoPagoPending(userId).some((item) => item.noticeId === noticeId)
+}
+
+export function rememberMercadoPagoPending(
+  userId: string,
+  record: MercadoPagoPendingRecord,
+): MercadoPagoPendingRecord[] {
+  const current = listMercadoPagoPending(userId).filter(
+    (item) => item.noticeId !== record.noticeId && item.externalId !== record.externalId,
+  )
+  const next = [...current, record]
+  writeJson(pendingKey(userId), next)
+  return next
+}
+
+export function forgetMercadoPagoPending(
+  userId: string,
+  noticeId: string,
+): MercadoPagoPendingRecord[] {
+  const next = listMercadoPagoPending(userId).filter((item) => item.noticeId !== noticeId)
+  writeJson(pendingKey(userId), next)
+  return next
 }

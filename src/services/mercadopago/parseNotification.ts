@@ -34,6 +34,51 @@ function merchantAfterAmount(text: string): string {
   return raw.replace(/\s+/g, ' ')
 }
 
+const DETAIL_NOISE =
+  /pagaste|pago con qr|pagaste con qr|pago aprobado|transferiste|le transferiste|enviaste|le enviaste|transferencia enviada|transferencia|\bqr\b|con mercado\s*pago/gi
+
+function leftoverNoticeDetail(title: string, body: string): string {
+  const collapsed = `${title} ${body}`
+    .replace(new RegExp(MONEY, 'g'), ' ')
+    .replace(DETAIL_NOISE, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return collapsed.replace(/^(?:en|a)\s+/i, '').trim()
+}
+
+function combineDetailParts(...parts: string[]): string {
+  const unique: string[] = []
+  for (const part of parts) {
+    const cleaned = part.replace(/\s+/g, ' ').trim()
+    if (!cleaned) continue
+    const lower = cleaned.toLowerCase()
+    if (unique.some((item) => item.toLowerCase() === lower)) continue
+    const containedIndex = unique.findIndex(
+      (item) =>
+        lower.includes(item.toLowerCase()) || item.toLowerCase().includes(lower),
+    )
+    if (containedIndex >= 0) {
+      if (cleaned.length > unique[containedIndex]!.length) {
+        unique[containedIndex] = cleaned
+      }
+      continue
+    }
+    unique.push(cleaned)
+  }
+  return unique.join(' · ')
+}
+
+/** Título y detalle del aviso, para precargar el campo Detalle. */
+export function expenseDetailFromNotice(title: string, body: string): string {
+  const parsed = parseMercadoPagoNotification(title, body)
+  return combineDetailParts(parsed?.merchant ?? '', leftoverNoticeDetail(title, body))
+}
+
+/** Recorta el detalle al máximo que acepta el registro de gastos. */
+export function clipMercadoPagoDetail(detail: string, max = 40): string {
+  return detail.trim().replace(/\s+/g, ' ').slice(0, max)
+}
+
 /** Lee el texto de una notificación de la app de Mercado Pago. */
 export function parseMercadoPagoNotification(
   title: string,

@@ -62,7 +62,7 @@ export function MercadoPagoExpensePrompt({
   const [amount, setAmount] = useState(formatAmountFromNumber(review.amount))
   const [currency, setCurrency] = useState(review.currency)
   const [optionId, setOptionId] = useState(initialOption)
-  const [detail, setDetail] = useState(review.detail)
+  const [detail, setDetail] = useState(review.detail.slice(0, 40))
   const [customRate, setCustomRate] = useState('')
   const [error, setError] = useState<string | null>(null)
 
@@ -70,7 +70,7 @@ export function MercadoPagoExpensePrompt({
     setAmount(formatAmountFromNumber(review.amount))
     setCurrency(review.currency)
     setOptionId(initialOption)
-    setDetail(review.detail)
+    setDetail(review.detail.slice(0, 40))
     setCustomRate('')
     setError(null)
   }, [review, initialOption])
@@ -234,10 +234,9 @@ export function MercadoPagoExpensePrompt({
             <span className="mb-2 block text-sm font-medium">
               Cotización personalizada (opcional)
             </span>
-            <input
+            <AmountInput
               value={customRate}
-              onChange={(event) => setCustomRate(event.target.value)}
-              inputMode="decimal"
+              onChange={setCustomRate}
               aria-label="Cotización personalizada"
               placeholder={formatAmountFromNumber(displayRate)}
               className="min-h-12 w-full rounded-xl border border-[var(--border)] px-4 outline-none focus:border-[var(--blue)]"

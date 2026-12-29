@@ -61,6 +61,17 @@ describe('planMercadoPagoNotice', () => {
     expect(plan.expense.amount).toBe(15)
   })
 
+  it('precarga título y detalle del pago', () => {
+    const plan = planMercadoPagoNotice({
+      ...base,
+      title: 'Pagaste $15',
+      body: 'en TITLE · DESCRIPTION',
+    })
+    expect(plan.type).toBe('review')
+    if (plan.type !== 'review') return
+    expect(plan.review.detail).toBe('TITLE · DESCRIPTION')
+  })
+
   it('siempre pide categoría en una transferencia', () => {
     const plan = planMercadoPagoNotice({
       ...base,

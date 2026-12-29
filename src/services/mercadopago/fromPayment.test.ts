@@ -33,7 +33,7 @@ describe('noticeFromTestPayment', () => {
     expect(notice?.body).toBe('a Juan')
   })
 
-  it('toma la categoría del ítem y deja el título como detalle', () => {
+  it('toma la categoría del ítem y junta título y detalle', () => {
     const notice = noticeFromTestPayment({
       id: 15,
       status: 'approved',
@@ -49,7 +49,7 @@ describe('noticeFromTestPayment', () => {
         },
       ],
     })
-    expect(notice?.body).toBe('en TITLE')
+    expect(notice?.body).toBe('en TITLE · DESCRIPTION')
     expect(notice?.categoryHint).toBe('SALUD')
   })
 
@@ -98,7 +98,7 @@ describe('noticeFromTestPayment', () => {
       [{ title: 'pildora', external_categories: [{ id: 'salud' }] }],
     )
     expect(noticeFromTestPayment(payment)?.categoryHint).toBe('salud')
-    expect(noticeFromTestPayment(payment)?.body).toBe('en pildora')
+    expect(noticeFromTestPayment(payment)?.body).toBe('en pildora · DESCRIPTION')
   })
 
   it('completa la categoría desde la orden si el pago no la trae', () => {
@@ -115,7 +115,7 @@ describe('noticeFromTestPayment', () => {
       [{ title: 'TITLE', category_id: 'SALUD' }],
     )
     expect(noticeFromTestPayment(payment)?.categoryHint).toBe('SALUD')
-    expect(noticeFromTestPayment(payment)?.body).toBe('en TITLE')
+    expect(noticeFromTestPayment(payment)?.body).toBe('en TITLE · DESCRIPTION')
   })
 
   it('ignora pagos rechazados', () => {
