@@ -1,14 +1,22 @@
 import { useEffect, useState } from 'react'
 import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
+import { AmountInput } from '@/components/ui/AmountInput'
 import { CATEGORY_LABELS, ACCOUNT_LABELS } from '@/constants/categories'
 import type { Settings } from '@/types/models'
 import { AccountType, Category, Currency } from '@/types/enums'
 import type { CreateExpenseInput } from '@/types/models'
 import type { MercadoPagoPendingPayment } from '@/services/MercadoPagoService'
-import { formatMoneyLabel } from '@/utils/formatters'
+import { formatExchangeRateLabel, formatMoneyLabel } from '@/utils/formatters'
 import { formatAmountFromNumber, parseAmountInput } from '@/validators/amount'
-import { resolveAccountingCurrency } from '@/services/AccountingCurrency'
+import {
+  accountExchangeRate,
+  needsConversionPreview,
+  previewAccountingAmount,
+  resolveAccountingCurrency,
+  type ExchangeRates,
+} from '@/services/AccountingCurrency'
+import { clipMercadoPagoDetail } from '@/services/mercadopago/parseNotification'
 
 interface MercadoPagoExpenseModalProps {
   payment: MercadoPagoPendingPayment | null
@@ -18,6 +26,10 @@ interface MercadoPagoExpenseModalProps {
   onClose: () => void
   onAccept: (input: CreateExpenseInput, payment: MercadoPagoPendingPayment) => void
   onReject: (payment: MercadoPagoPendingPayment) => void
+}
+
+function pendingPaymentDetail(payment: MercadoPagoPendingPayment): string {
+  return clipMercadoPagoDetail(payment.description)
 }
 
 export function MercadoPagoExpenseModal({
@@ -40,7 +52,7 @@ export function MercadoPagoExpenseModal({
     if (!payment) return
     setAmount(formatAmountFromNumber(payment.amount))
     setCurrency(payment.currency)
-    setDescription(payment.description.slice(0, 40))
+    setDescription(pendingPaymentDetail(payment))
     setCustomRate('')
     setCategory(Category.OTHER)
     setAccountType(settings.enabledAccounts[0] ?? AccountType.WHITE)
@@ -58,17 +70,39 @@ export function MercadoPagoExpenseModal({
     ...settings.enabledFixedCategories,
     Category.OTHER,
   ]
+  const accountingCurrency = resolveAccountingCurrency(settings)
+  const rates: ExchangeRates = {
+    usdWhite: settings.usdWhite,
+    usdCash: settings.usdCash,
+  }
   const customRateEnabled =
-    currency !== resolveAccountingCurrency(settings) &&
-    settings.enabledCurrencies.length > 1
+    settings.enabledCurrencies.length > 1 && currency === Currency.ARS
+  const parsedCustom = customRate.trim() ? parseAmountInput(customRate) : null
+  const effectiveCustom =
+    customRateEnabled && parsedCustom != null && parsedCustom > 0
+      ? parsedCustom
+      : null
+  const parsedAmount = parseAmountInput(amount)
+  const preview =
+    needsConversionPreview(settings.enabledCurrencies, currency, accountingCurrency) &&
+    parsedAmount != null
+      ? previewAccountingAmount(
+          parsedAmount,
+          currency,
+          accountingCurrency,
+          accountType,
+          rates,
+          effectiveCustom,
+        )
+      : null
+  const displayRate = effectiveCustom ?? accountExchangeRate(accountType, rates)
 
   const handleAccept = () => {
-    const parsedAmount = parseAmountInput(amount)
-    if (parsedAmount == null || parsedAmount <= 0) return
+    const parsedAmountValue = parseAmountInput(amount)
+    if (parsedAmountValue == null || parsedAmountValue <= 0) return
     if (!settings.enabledCurrencies.includes(currency)) return
     if (!settings.enabledAccounts.includes(accountType)) return
-    const parsedRate = customRate.trim() ? parseAmountInput(customRate) : null
-    if (customRateEnabled && customRate.trim() && (!parsedRate || parsedRate <= 0)) {
+    if (customRateEnabled && customRate.trim() && (parsedCustom == null || parsedCustom <= 0)) {
       return
     }
     if (!periodId) return
@@ -80,8 +114,8 @@ export function MercadoPagoExpenseModal({
         category,
         description: description.trim() || null,
         originalCurrency: currency,
-        originalAmount: parsedAmount,
-        customExchangeRate: customRateEnabled ? parsedRate : null,
+        originalAmount: parsedAmountValue,
+        customExchangeRate: customRateEnabled ? effectiveCustom : null,
       },
       payment,
     )
@@ -165,13 +199,26 @@ export function MercadoPagoExpenseModal({
         {customRateEnabled && (
           <label className="block text-sm font-medium">
             Cotización personalizada (opcional)
-            <input
-              inputMode="decimal"
+            <AmountInput
               value={customRate}
-              onChange={(event) => setCustomRate(event.target.value)}
-              placeholder="Vacío = cotización habitual"
+              onChange={setCustomRate}
+              aria-label="Cotización personalizada"
+              placeholder={formatAmountFromNumber(displayRate)}
               className="mt-1 min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-base"
             />
+            <p className="mt-2 text-sm font-normal text-[var(--muted)]">
+              {effectiveCustom != null
+                ? `Cotización personalizada: $ ${formatAmountFromNumber(displayRate)}`
+                : formatExchangeRateLabel(displayRate, accountType)}
+            </p>
+            {preview != null && (
+              <p className="text-sm font-normal text-[var(--muted)]">
+                Se registrará:{' '}
+                <span className="font-medium text-[var(--text)]">
+                  {formatMoneyLabel(preview, accountingCurrency)}
+                </span>
+              </p>
+            )}
           </label>
         )}
 

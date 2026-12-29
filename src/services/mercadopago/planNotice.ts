@@ -1,6 +1,7 @@
 import { AccountType, Category, Currency } from '@/types/enums'
 import { matchCategorySignal, matchExpenseCategory } from './matchCategory'
 import {
+  expenseDetailFromNotice,
   parseMercadoPagoNotification,
   type MercadoPagoNoticeKind,
 } from './parseNotification'
@@ -69,8 +70,12 @@ export function planMercadoPagoNotice(input: {
     : null
   const match =
     fromHint ??
-    matchExpenseCategory(parsed.merchant, input.enabledFixed, input.customCategories)
-  const detail = parsed.merchant
+    matchExpenseCategory(
+      parsed.merchant || expenseDetailFromNotice(input.title, input.body),
+      input.enabledFixed,
+      input.customCategories,
+    )
+  const detail = expenseDetailFromNotice(input.title, input.body) || parsed.merchant
 
   if (parsed.kind === 'payment' && match && match.customName == null) {
     return {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Monitor, Moon, Settings, Sun, X } from 'lucide-react'
+import { Monitor, Moon, Settings, Sun, TriangleAlert, X } from 'lucide-react'
 import { useAuthContext } from '@/contexts/AuthContext'
 import { useSettingsContext } from '@/contexts/SettingsContext'
 import { useTheme, type ThemePreference } from '@/contexts/ThemeContext'
@@ -45,6 +45,8 @@ interface SideMenuProps {
   onOpenCardStatementImport: () => void
   onOpenMercadoPagoReview?: () => void
   mercadoPagoPendingCount?: number
+  onOpenPendingRecords?: () => void
+  pendingRecordsCount?: number
   onOpenSavings?: () => void
   onToggleTripsModule?: () => void
   onOpenTripHistory?: () => void
@@ -68,6 +70,8 @@ export function SideMenu({
   onOpenCardStatementImport,
   onOpenMercadoPagoReview,
   mercadoPagoPendingCount = 0,
+  onOpenPendingRecords,
+  pendingRecordsCount = 0,
   onToggleTripsModule,
   onOpenTripHistory,
   onOpenSavings,
@@ -293,6 +297,25 @@ export function SideMenu({
           </Section>
 
           <Section title="Datos">
+            {onOpenPendingRecords && (
+              <MenuButton
+                label="Registros pendientes"
+                icon={
+                  pendingRecordsCount > 0 ? (
+                    <TriangleAlert
+                      size={18}
+                      className="text-[var(--yellow)]"
+                      fill="var(--yellow)"
+                      aria-hidden="true"
+                    />
+                  ) : undefined
+                }
+                onClick={() => {
+                  onClose()
+                  onOpenPendingRecords()
+                }}
+              />
+            )}
             {onOpenMercadoPagoReview && (
               <MenuButton
                 label={`Pendientes de Mercado Pago${mercadoPagoPendingCount ? ` (${mercadoPagoPendingCount})` : ''}`}

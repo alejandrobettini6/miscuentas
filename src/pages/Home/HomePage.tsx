@@ -191,6 +191,8 @@ export function HomePage() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [mercadoPagoReviewOpen, setMercadoPagoReviewOpen] = useState(false)
+  const [pendingRecordsOpen, setPendingRecordsOpen] = useState(false)
+  const [pendingRecordsCount, setPendingRecordsCount] = useState(0)
   const [mercadoPagoBusy, setMercadoPagoBusy] = useState(false)
   const [dismissedMercadoPagoIds, setDismissedMercadoPagoIds] = useState<string[]>([])
   const [importOpen, setImportOpen] = useState(false)
@@ -1104,6 +1106,7 @@ export function HomePage() {
         readOnly={isReadOnly}
         onRequestNextPeriod={handleRequestNextPeriod}
         advancingPeriod={isAdvancing}
+        pendingMercadoPagoCount={pendingRecordsCount}
       />
 
       {!isOnline && (
@@ -1443,6 +1446,8 @@ export function HomePage() {
             : undefined
         }
         mercadoPagoPendingCount={mercadoPago.pendingPayments.length}
+        onOpenPendingRecords={() => setPendingRecordsOpen(true)}
+        pendingRecordsCount={pendingRecordsCount}
         onToggleTripsModule={async () => {
           if (!settings) return
           try {
@@ -1629,6 +1634,9 @@ export function HomePage() {
           periods={periods}
           selectedPeriod={selectedPeriod ?? null}
           createExpense={createExpense}
+          pendingListOpen={pendingRecordsOpen}
+          onClosePendingList={() => setPendingRecordsOpen(false)}
+          onPendingCountChange={setPendingRecordsCount}
         />
       )}
 

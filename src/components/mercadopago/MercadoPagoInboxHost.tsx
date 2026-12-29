@@ -5,11 +5,16 @@ import {
   ackMercadoPagoNotice,
   dismissMercadoPagoNotice,
   claimMercadoPagoRegistration,
+  forgetMercadoPagoPending,
+  isMercadoPagoPending,
   listMercadoPagoNotices,
+  listMercadoPagoPending,
   pullMercadoPagoTestNotices,
   releaseMercadoPagoRegistration,
   rememberMercadoPagoApplied,
+  rememberMercadoPagoPending,
   wasMercadoPagoApplied,
+  type MercadoPagoPendingRecord,
   type MpNotice,
 } from '@/services/mercadopago/inbox'
 import { periodForMercadoPagoNotice } from '@/services/mercadopago/periodForNotice'
@@ -18,12 +23,14 @@ import {
   type MercadoPagoAutoExpense,
   type MercadoPagoReview,
 } from '@/services/mercadopago/planNotice'
+import { clipMercadoPagoDetail } from '@/services/mercadopago/parseNotification'
 import { normalizeCustomCategoryName } from '@/validators/amount'
 import { getErrorMessage } from '@/utils/errors'
 import {
   MercadoPagoExpensePrompt,
   type MercadoPagoPromptResult,
 } from './MercadoPagoExpensePrompt'
+import { MercadoPagoPendingPanel } from './MercadoPagoPendingPanel'
 import { MercadoPagoSavedNotice } from './MercadoPagoSavedNotice'
 
 interface MercadoPagoInboxHostProps {
@@ -32,6 +39,9 @@ interface MercadoPagoInboxHostProps {
   periods: Period[]
   selectedPeriod: Period | null
   createExpense: (input: CreateExpenseInput) => Promise<unknown>
+  pendingListOpen: boolean
+  onClosePendingList: () => void
+  onPendingCountChange: (count: number) => void
 }
 
 type ReviewItem = MercadoPagoReview & { origin: MpNotice['origin'] }
@@ -44,10 +54,16 @@ export function MercadoPagoInboxHost({
   periods,
   selectedPeriod,
   createExpense,
+  pendingListOpen,
+  onClosePendingList,
+  onPendingCountChange,
 }: MercadoPagoInboxHostProps) {
   const [modal, setModal] = useState<ReviewItem | null>(null)
   const [waiting, setWaiting] = useState<ReviewItem[]>([])
   const [notice, setNotice] = useState<MercadoPagoAutoExpense | null>(null)
+  const [pending, setPending] = useState<MercadoPagoPendingRecord[]>(() =>
+    listMercadoPagoPending(userId),
+  )
   const [busy, setBusy] = useState(false)
   const seen = useRef(new Set<string>())
   const running = useRef(false)
@@ -59,12 +75,27 @@ export function MercadoPagoInboxHost({
   const settingsRef = useRef(settings)
   const periodsRef = useRef(periods)
   const selectedPeriodRef = useRef(selectedPeriod)
+  const pendingListOpenRef = useRef(pendingListOpen)
+  const onPendingCountChangeRef = useRef(onPendingCountChange)
   createRef.current = createExpense
   settingsRef.current = settings
   periodsRef.current = periods
   selectedPeriodRef.current = selectedPeriod
+  pendingListOpenRef.current = pendingListOpen
+  onPendingCountChangeRef.current = onPendingCountChange
   modalRef.current = modal
   waitingRef.current = waiting
+
+  const publishPending = useCallback((next: MercadoPagoPendingRecord[]) => {
+    setPending(next)
+    onPendingCountChangeRef.current(next.length)
+  }, [])
+
+  useEffect(() => {
+    const stored = listMercadoPagoPending(userId)
+    publishPending(stored)
+    for (const item of stored) seen.current.add(item.noticeId)
+  }, [publishPending, userId])
 
   useEffect(() => {
     let alive = true
@@ -77,8 +108,9 @@ export function MercadoPagoInboxHost({
       let nextModal = modalRef.current
       const nextWaiting = [...waitingRef.current]
       for (const review of unseen) {
-        if (!nextModal && !noticeRef.current) nextModal = review
-        else nextWaiting.push(review)
+        if (!nextModal && !noticeRef.current && !pendingListOpenRef.current) {
+          nextModal = review
+        } else nextWaiting.push(review)
       }
       waitingRef.current = nextWaiting
       modalRef.current = nextModal
@@ -97,6 +129,10 @@ export function MercadoPagoInboxHost({
         const currentSettings = settingsRef.current
         for (const notice of notices) {
           if (!alive || seen.current.has(notice.id)) continue
+          if (isMercadoPagoPending(userId, notice.id)) {
+            seen.current.add(notice.id)
+            continue
+          }
           const plan = planMercadoPagoNotice({
             noticeId: notice.id,
             externalId: notice.externalId,
@@ -153,7 +189,14 @@ export function MercadoPagoInboxHost({
   }, [userId])
 
   const showQueuedReview = () => {
-    if (modalRef.current || noticeRef.current || waitingRef.current.length === 0) return
+    if (
+      modalRef.current ||
+      noticeRef.current ||
+      pendingListOpenRef.current ||
+      waitingRef.current.length === 0
+    ) {
+      return
+    }
     const [next, ...rest] = waitingRef.current
     waitingRef.current = rest
     modalRef.current = next ?? null
@@ -194,6 +237,17 @@ export function MercadoPagoInboxHost({
     if (!next) showQueuedReview()
   }, [])
 
+  const finishReview = (item: ReviewItem) => {
+    publishPending(forgetMercadoPagoPending(userId, item.noticeId))
+    if (modalRef.current?.noticeId === item.noticeId) advance()
+    else {
+      waitingRef.current = waitingRef.current.filter(
+        (review) => review.noticeId !== item.noticeId,
+      )
+      setWaiting(waitingRef.current)
+    }
+  }
+
   const confirm = async (result: MercadoPagoPromptResult) => {
     if (!modal) return
     const period = periodForMercadoPagoNotice(periods, modal.postedAt, selectedPeriod)
@@ -206,7 +260,7 @@ export function MercadoPagoInboxHost({
       const claim = await claimMercadoPagoRegistration(userId, modal.externalId)
       if (claim === 'taken') {
         await ackMercadoPagoNotice(userId, { id: modal.noticeId, origin: modal.origin })
-        advance()
+        finishReview(modal)
         return
       }
       await createExpense({
@@ -220,7 +274,7 @@ export function MercadoPagoInboxHost({
       })
       await ackMercadoPagoNotice(userId, { id: modal.noticeId, origin: modal.origin })
       toast.success('Gasto de Mercado Pago registrado')
-      advance()
+      finishReview(modal)
     } catch (error) {
       await releaseMercadoPagoRegistration(userId, modal.externalId)
       toast.error(getErrorMessage(error, 'No se pudo registrar el gasto'))
@@ -229,30 +283,67 @@ export function MercadoPagoInboxHost({
     }
   }
 
-  const dismiss = async () => {
+  const postpone = () => {
     if (!modal) return
+    const next = rememberMercadoPagoPending(userId, modal)
+    publishPending(next)
+    toast.success('Quedó en Registros pendientes')
+    advance()
+  }
+
+  const rejectPending = async (item: MercadoPagoPendingRecord) => {
     setBusy(true)
-    rememberMercadoPagoApplied(userId, modal.externalId)
+    rememberMercadoPagoApplied(userId, item.externalId)
     try {
-      await dismissMercadoPagoNotice(userId, { id: modal.noticeId, origin: modal.origin })
-      advance()
+      await dismissMercadoPagoNotice(userId, { id: item.noticeId, origin: item.origin })
+      publishPending(forgetMercadoPagoPending(userId, item.noticeId))
+      toast.success('Gasto de Mercado Pago rechazado')
     } finally {
       setBusy(false)
     }
   }
 
-  if (!modal && !notice) return null
+  const addPending = (item: MercadoPagoPendingRecord) => {
+    const review: ReviewItem = { ...item }
+    modalRef.current = review
+    setModal(review)
+  }
+
+  useEffect(() => {
+    if (!pendingListOpen) showQueuedReview()
+  }, [pendingListOpen])
+
+  const closePrompt = () => {
+    if (!modal) return
+    if (isMercadoPagoPending(userId, modal.noticeId)) {
+      modalRef.current = null
+      setModal(null)
+      return
+    }
+    postpone()
+  }
 
   return (
     <>
+      <MercadoPagoPendingPanel
+        open={pendingListOpen && !modal}
+        items={pending}
+        busy={busy}
+        onClose={onClosePendingList}
+        onAdd={addPending}
+        onReject={(item) => void rejectPending(item)}
+      />
       {notice ? <MercadoPagoSavedNotice expense={notice} onClose={closeNotice} /> : null}
       {modal ? (
         <MercadoPagoExpensePrompt
-          review={modal}
+          review={{
+            ...modal,
+            detail: clipMercadoPagoDetail(modal.detail),
+          }}
           settings={settings}
           busy={busy}
           onConfirm={(result) => void confirm(result)}
-          onDismiss={() => void dismiss()}
+          onDismiss={closePrompt}
         />
       ) : null}
     </>
@@ -268,7 +359,7 @@ async function saveAuto(
 ): Promise<'saved' | 'taken' | 'needs-period' | 'failed'> {
   const period = periodForMercadoPagoNotice(periods, expense.postedAt, selectedPeriod)
   if (!period) return 'needs-period'
-  const detail = expense.detail.trim()
+  const detail = clipMercadoPagoDetail(expense.detail)
   try {
     const claim = await claimMercadoPagoRegistration(userId, expense.externalId)
     if (claim === 'taken') return 'taken'
@@ -276,7 +367,7 @@ async function saveAuto(
       periodId: period.id,
       accountType: expense.accountType,
       category: expense.category,
-      description: detail ? normalizeCustomCategoryName(detail).slice(0, 40) : null,
+      description: detail ? normalizeCustomCategoryName(detail) : null,
       originalAmount: expense.amount,
       originalCurrency: expense.currency,
       customExchangeRate: null,
