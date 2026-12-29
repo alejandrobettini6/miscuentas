@@ -17,6 +17,7 @@ import {
   type ExchangeRates,
 } from '@/services/AccountingCurrency'
 import { clipMercadoPagoDetail } from '@/services/mercadopago/parseNotification'
+import { paymentMediumLabel } from '@/services/mercadopago/cardPayment'
 
 interface MercadoPagoExpenseModalProps {
   payment: MercadoPagoPendingPayment | null
@@ -121,7 +122,11 @@ export function MercadoPagoExpenseModal({
     )
   }
 
-  const title = `Vimos que registraste un nuevo gasto con Mercado Pago con ${payment.method === 'QR' ? 'QR' : 'tarjeta'}`
+  const medium = paymentMediumLabel({
+    method: payment.method,
+    paymentTypeId: payment.paymentType,
+  })
+  const title = `Vimos que registraste un nuevo gasto con Mercado Pago con ${medium}`
 
   return (
     <Modal open title="Revisar gasto de Mercado Pago" onClose={onClose}>
@@ -143,6 +148,13 @@ export function MercadoPagoExpenseModal({
           {Number.isFinite(Number(amount)) && amount.trim() !== '' && (
             <span className="mt-1 block text-xs text-[var(--muted)]">
               Detectado: {formatMoneyLabel(payment.amount, payment.currency)}
+              {payment.installments > 1
+                ? ` · ${payment.installments} cuotas${
+                    payment.totalAmount
+                      ? ` (total ${formatMoneyLabel(payment.totalAmount, payment.currency)})`
+                      : ''
+                  }. Se registra este monto en cada mes.`
+                : ''}
             </span>
           )}
         </label>

@@ -118,6 +118,43 @@ describe('noticeFromTestPayment', () => {
     expect(noticeFromTestPayment(payment)?.body).toBe('en TITLE · DESCRIPTION')
   })
 
+  it('detecta un QR pagado con tarjeta de crédito y usa el valor de la cuota', () => {
+    const notice = noticeFromTestPayment({
+      id: 44,
+      status: 'approved',
+      transaction_amount: 9000,
+      description: 'Farmacity',
+      date_created: '2026-12-15T18:00:00.000Z',
+      payment_type_id: 'credit_card',
+      installments: 3,
+      transaction_details: { installment_amount: 3000 },
+      point_of_interaction: { type: 'QR' },
+    })
+    expect(notice?.title).toBe('Pagaste $3.000')
+    expect(notice?.title).not.toContain('$9.000')
+    expect(notice?.paymentTypeId).toBe('credit_card')
+    expect(notice?.installments).toBe(3)
+    expect(notice?.installmentAmount).toBe(3000)
+    expect(notice?.totalAmount).toBe(9000)
+    expect(notice?.body).toBe('en Farmacity')
+  })
+
+  it('marca un cobro POS con tarjeta', () => {
+    const notice = noticeFromTestPayment({
+      id: 45,
+      status: 'approved',
+      transaction_amount: 1500,
+      description: 'Kiosco',
+      date_created: '2026-12-15T18:00:00.000Z',
+      payment_type_id: 'debit_card',
+      operation_type: 'pos_payment',
+      point_of_interaction: { type: 'POINT' },
+    })
+    expect(notice?.paymentTypeId).toBe('debit_card')
+    expect(notice?.title).toBe('Pagaste $1.500')
+    expect(notice?.body).toBe('en Kiosco')
+  })
+
   it('ignora pagos rechazados', () => {
     expect(
       noticeFromTestPayment({

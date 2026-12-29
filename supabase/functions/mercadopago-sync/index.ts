@@ -6,12 +6,21 @@ import {
   mercadoPagoRequest,
   optionsResponse,
 } from '../_shared/mercadopago.ts'
+import {
+  installmentAmountForPayment,
+  installmentCount,
+  isCardPaymentType,
+  isPosPayment,
+  isQrPayment,
+} from '../../../src/services/mercadopago/cardPayment.ts'
 
 interface MpPayment {
   id?: string | number
   status?: string
   operation_type?: string
   payment_type_id?: string
+  payment_method_id?: string
+  installments?: number
   payer?: { id?: string | number }
   currency_id?: string
   transaction_amount?: number
@@ -19,6 +28,10 @@ interface MpPayment {
   statement_descriptor?: string
   date_approved?: string
   date_created?: string
+  transaction_details?: {
+    installment_amount?: number
+    total_paid_amount?: number
+  }
   point_of_interaction?: {
     type?: string
     sub_type?: string
@@ -27,10 +40,6 @@ interface MpPayment {
       qr_code_base64?: string
     }
   }
-}
-
-function isCard(paymentType: string): boolean {
-  return paymentType === 'credit_card' || paymentType === 'debit_card' || paymentType === 'prepaid_card'
 }
 
 function eligibleMethod(payment: MpPayment, testBuyerMode: boolean): 'QR' | 'TARJETA' | null {
@@ -44,16 +53,7 @@ function eligibleMethod(payment: MpPayment, testBuyerMode: boolean): 'QR' | 'TAR
     return null
   }
 
-  const point = payment.point_of_interaction
-  const pointType = `${point?.type ?? ''} ${point?.sub_type ?? ''}`.toLowerCase()
-  const hasQrPayload = Boolean(point?.transaction_data?.qr_code || point?.transaction_data?.qr_code_base64)
-  const description = `${payment.description ?? ''} ${payment.statement_descriptor ?? ''}`.toLowerCase()
   const paymentType = (payment.payment_type_id ?? '').toLowerCase()
-  const isQr =
-    pointType.includes('qr') ||
-    pointType.includes('instore') ||
-    hasQrPayload ||
-    description.includes('qr')
   // Cobros con el QR de una cuenta personal llegan como money_transfer y se pagan con saldo.
   // Esa señal se usa solo en el modo de prueba, donde la búsqueda ya está limitada al comprador configurado.
   const isPersonalQrCollection =
@@ -61,10 +61,23 @@ function eligibleMethod(payment: MpPayment, testBuyerMode: boolean): 'QR' | 'TAR
     operation.includes('transfer') &&
     (paymentType === 'account_money' || paymentType === 'bank_transfer' || paymentType === 'digital_currency')
 
-  if (isQr || isPersonalQrCollection) return 'QR'
+  if (isQrPayment(payment) || isPersonalQrCollection) return 'QR'
   if (operation.includes('transfer')) return null
-  if (isCard(paymentType)) return 'TARJETA'
+  if (isPosPayment(payment) || isCardPaymentType(paymentType)) return 'TARJETA'
   return null
+}
+
+async function paymentWithCardDetails(payment: MpPayment, token: string): Promise<MpPayment> {
+  const needsDetails =
+    (payment.payment_type_id ?? '').toLowerCase() === 'credit_card' &&
+    (payment.installments == null || payment.transaction_details?.installment_amount == null)
+  if (!needsDetails || payment.id == null) return payment
+  try {
+    const full = await mercadoPagoRequest(`/v1/payments/${payment.id}`, token) as MpPayment
+    return { ...payment, ...full }
+  } catch {
+    return payment
+  }
 }
 
 Deno.serve(async (request) => {
@@ -123,7 +136,8 @@ Deno.serve(async (request) => {
       if (!Array.isArray(result.results)) throw new Error('Respuesta de Mercado Pago inválida')
       inspected += payments.length
 
-      for (const payment of payments) {
+      for (const rawPayment of payments) {
+        const payment = await paymentWithCardDetails(rawPayment, token)
         if (payment.status !== 'approved') continue
         approved += 1
         if (String(payment.payer?.id ?? '') !== payerAccountId) continue
@@ -132,7 +146,9 @@ Deno.serve(async (request) => {
         if (!method) continue
         supportedMethod += 1
         const id = payment.id == null ? '' : String(payment.id)
-        const amount = Number(payment.transaction_amount)
+        const totalAmount = Number(payment.transaction_amount)
+        const installments = installmentCount(payment)
+        const amount = installments > 1 ? installmentAmountForPayment(payment) : totalAmount
         const currency = payment.currency_id
         if (!/^\d{1,50}$/.test(id) || !Number.isFinite(amount) || amount <= 0 || amount >= 1_000_000_000_000) continue
         if (currency !== 'ARS' && currency !== 'USD') continue
@@ -143,15 +159,36 @@ Deno.serve(async (request) => {
         const description = (payment.description ?? payment.statement_descriptor ?? 'Gasto con Mercado Pago')
           .trim()
           .slice(0, 40) || 'Gasto con Mercado Pago'
-        const { data: inserted, error } = await admin.from('mercadopago_pending_payments').upsert({
+        const pendingRow = {
           user_id: user.id,
           provider_payment_id: id,
           payment_method: method,
+          payment_type: (payment.payment_type_id ?? '').toLowerCase() || null,
+          installments,
+          installment_amount: installments > 1 ? amount : null,
+          total_amount: totalAmount,
           amount,
           currency,
           description,
           paid_at: paidAt,
-        }, { onConflict: 'user_id,provider_payment_id', ignoreDuplicates: true }).select('id')
+        }
+        let { data: inserted, error } = await admin.from('mercadopago_pending_payments').upsert(
+          pendingRow,
+          { onConflict: 'user_id,provider_payment_id', ignoreDuplicates: true },
+        ).select('id')
+        if (error) {
+          const legacy = await admin.from('mercadopago_pending_payments').upsert({
+            user_id: user.id,
+            provider_payment_id: id,
+            payment_method: method,
+            amount,
+            currency,
+            description,
+            paid_at: paidAt,
+          }, { onConflict: 'user_id,provider_payment_id', ignoreDuplicates: true }).select('id')
+          inserted = legacy.data
+          error = legacy.error
+        }
         if (error) throw new Error('No se pudieron guardar pagos pendientes')
         if (inserted && inserted.length > 0) total += 1
       }

@@ -170,6 +170,10 @@ Nota: el subdominio `*.supabase.co` que aparece en la pantalla de Google **no es
 
 La integración consulta pagos aprobados con tarjeta o QR al iniciar la app. Las transferencias P2P quedan excluidas. Los pagos detectados se pueden aceptar, editar o rechazar; si cerrás el modal quedan en **Pendientes de Mercado Pago**.
 
+Si el QR se paga con tarjeta de crédito, el pendiente conserva el canal QR y marca el medio como tarjeta de crédito (`payment_type_id`). Si el pago es en varias cuotas, no se registra el total de una vez: se guarda el valor de cada cuota, una en cada mes a partir del mes del pago. Los cobros con tarjeta por checkout o POS se importan como gasto cuando Mercado Pago ya los aprobó. La app no cobra ni pide datos de tarjeta: solo registra gastos que ya ocurrieron.
+
+Si ya aplicaste `supabase/migration_mercadopago.sql`, ejecutá también `supabase/migration_mercadopago_installments.sql` y volvé a desplegar `mercadopago-sync`.
+
 ### Preparar Supabase
 
 1. Configurá `VITE_DATA_MODE=supabase` en el entorno de la app y asegurate de que Supabase Auth esté habilitado.

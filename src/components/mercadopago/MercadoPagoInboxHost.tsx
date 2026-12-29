@@ -19,6 +19,12 @@ import {
 } from '@/services/mercadopago/inbox'
 import { periodForMercadoPagoNotice } from '@/services/mercadopago/periodForNotice'
 import {
+  createInstallmentExpenses,
+  draftsForCardPayment,
+  periodsForInstallmentMonths,
+} from '@/services/mercadopago/registerInstallments'
+import { buildInstallmentSchedule } from '@/services/mercadopago/cardPayment'
+import {
   planMercadoPagoNotice,
   type MercadoPagoAutoExpense,
   type MercadoPagoReview,
@@ -39,6 +45,7 @@ interface MercadoPagoInboxHostProps {
   periods: Period[]
   selectedPeriod: Period | null
   createExpense: (input: CreateExpenseInput) => Promise<unknown>
+  ensurePeriodForYearMonth?: (yearMonth: string) => Promise<Period | null>
   pendingListOpen: boolean
   onClosePendingList: () => void
   onPendingCountChange: (count: number) => void
@@ -54,6 +61,7 @@ export function MercadoPagoInboxHost({
   periods,
   selectedPeriod,
   createExpense,
+  ensurePeriodForYearMonth,
   pendingListOpen,
   onClosePendingList,
   onPendingCountChange,
@@ -72,12 +80,14 @@ export function MercadoPagoInboxHost({
   const noticeRef = useRef<MercadoPagoAutoExpense | null>(null)
   const noticeQueue = useRef<MercadoPagoAutoExpense[]>([])
   const createRef = useRef(createExpense)
+  const ensurePeriodRef = useRef(ensurePeriodForYearMonth)
   const settingsRef = useRef(settings)
   const periodsRef = useRef(periods)
   const selectedPeriodRef = useRef(selectedPeriod)
   const pendingListOpenRef = useRef(pendingListOpen)
   const onPendingCountChangeRef = useRef(onPendingCountChange)
   createRef.current = createExpense
+  ensurePeriodRef.current = ensurePeriodForYearMonth
   settingsRef.current = settings
   periodsRef.current = periods
   selectedPeriodRef.current = selectedPeriod
@@ -140,6 +150,10 @@ export function MercadoPagoInboxHost({
             body: notice.body,
             categoryHint: notice.categoryHint,
             postedAt: notice.postedAt,
+            paymentTypeId: notice.paymentTypeId,
+            installments: notice.installments,
+            installmentAmount: notice.installmentAmount,
+            totalAmount: notice.totalAmount,
             enabledAccounts: currentSettings.enabledAccounts,
             enabledFixed: currentSettings.enabledFixedCategories,
             customCategories: currentSettings.customCategories,
@@ -162,6 +176,7 @@ export function MercadoPagoInboxHost({
             periodsRef.current,
             selectedPeriodRef.current,
             createRef.current,
+            ensurePeriodRef.current,
           )
           if (saved === 'saved') {
             seen.current.add(notice.id)
@@ -250,11 +265,6 @@ export function MercadoPagoInboxHost({
 
   const confirm = async (result: MercadoPagoPromptResult) => {
     if (!modal) return
-    const period = periodForMercadoPagoNotice(periods, modal.postedAt, selectedPeriod)
-    if (!period) {
-      toast.error('No hay un mes donde guardar el gasto')
-      return
-    }
     setBusy(true)
     try {
       const claim = await claimMercadoPagoRegistration(userId, modal.externalId)
@@ -263,17 +273,36 @@ export function MercadoPagoInboxHost({
         finishReview(modal)
         return
       }
-      await createExpense({
-        periodId: period.id,
-        accountType: result.accountType,
-        category: result.category,
+      const saved = await saveCardOrSingleExpense({
+        postedAt: modal.postedAt,
+        amount: result.amount,
         description: result.description,
-        originalAmount: result.amount,
-        originalCurrency: result.currency,
-        customExchangeRate: result.customExchangeRate,
+        paymentTypeId: modal.paymentTypeId,
+        installments: modal.installments,
+        installmentAmount: modal.installmentAmount,
+        totalAmount: modal.totalAmount,
+        periods,
+        selectedPeriod,
+        ensurePeriodForYearMonth,
+        createExpense,
+        base: {
+          accountType: result.accountType,
+          category: result.category,
+          originalCurrency: result.currency,
+          customExchangeRate: result.customExchangeRate,
+        },
       })
+      if (saved === 'needs-period') {
+        await releaseMercadoPagoRegistration(userId, modal.externalId)
+        toast.error('No hay un mes donde guardar el gasto')
+        return
+      }
       await ackMercadoPagoNotice(userId, { id: modal.noticeId, origin: modal.origin })
-      toast.success('Gasto de Mercado Pago registrado')
+      toast.success(
+        (modal.installments ?? 1) > 1
+          ? 'Cuotas de Mercado Pago registradas'
+          : 'Gasto de Mercado Pago registrado',
+      )
       finishReview(modal)
     } catch (error) {
       await releaseMercadoPagoRegistration(userId, modal.externalId)
@@ -356,22 +385,35 @@ async function saveAuto(
   periods: Period[],
   selectedPeriod: Period | null,
   createExpense: (input: CreateExpenseInput) => Promise<unknown>,
+  ensurePeriodForYearMonth?: (yearMonth: string) => Promise<Period | null>,
 ): Promise<'saved' | 'taken' | 'needs-period' | 'failed'> {
-  const period = periodForMercadoPagoNotice(periods, expense.postedAt, selectedPeriod)
-  if (!period) return 'needs-period'
   const detail = clipMercadoPagoDetail(expense.detail)
   try {
     const claim = await claimMercadoPagoRegistration(userId, expense.externalId)
     if (claim === 'taken') return 'taken'
-    await createExpense({
-      periodId: period.id,
-      accountType: expense.accountType,
-      category: expense.category,
+    const saved = await saveCardOrSingleExpense({
+      postedAt: expense.postedAt,
+      amount: expense.amount,
       description: detail ? normalizeCustomCategoryName(detail) : null,
-      originalAmount: expense.amount,
-      originalCurrency: expense.currency,
-      customExchangeRate: null,
+      paymentTypeId: expense.paymentTypeId,
+      installments: expense.installments,
+      installmentAmount: expense.installmentAmount,
+      totalAmount: expense.totalAmount,
+      periods,
+      selectedPeriod,
+      ensurePeriodForYearMonth,
+      createExpense,
+      base: {
+        accountType: expense.accountType,
+        category: expense.category,
+        originalCurrency: expense.currency,
+        customExchangeRate: null,
+      },
     })
+    if (saved === 'needs-period') {
+      await releaseMercadoPagoRegistration(userId, expense.externalId)
+      return 'needs-period'
+    }
     return 'saved'
   } catch (error) {
     await releaseMercadoPagoRegistration(userId, expense.externalId)
@@ -395,6 +437,61 @@ function reviewFromAuto(
     category: expense.category,
     customName: expense.customName,
     postedAt: expense.postedAt,
+    paymentTypeId: expense.paymentTypeId,
+    installments: expense.installments,
+    installmentAmount: expense.installmentAmount,
+    totalAmount: expense.totalAmount,
     origin,
   }
+}
+
+async function saveCardOrSingleExpense(input: {
+  postedAt: string
+  amount: number
+  description: string | null
+  paymentTypeId?: string
+  installments?: number
+  installmentAmount?: number
+  totalAmount?: number
+  periods: Period[]
+  selectedPeriod: Period | null
+  ensurePeriodForYearMonth?: (yearMonth: string) => Promise<Period | null>
+  createExpense: (input: CreateExpenseInput) => Promise<unknown>
+  base: Omit<CreateExpenseInput, 'periodId' | 'originalAmount' | 'description'>
+}): Promise<'saved' | 'needs-period'> {
+  const payment = {
+    payment_type_id: input.paymentTypeId,
+    installments: input.installments,
+    transaction_amount: input.totalAmount ?? input.amount,
+    transaction_details: { installment_amount: input.installmentAmount },
+  }
+  const schedule = buildInstallmentSchedule(payment, input.postedAt)
+  if (schedule.length <= 1) {
+    const period = periodForMercadoPagoNotice(input.periods, input.postedAt, input.selectedPeriod)
+    if (!period) return 'needs-period'
+    await input.createExpense({
+      ...input.base,
+      periodId: period.id,
+      originalAmount: input.amount,
+      description: input.description,
+    })
+    return 'saved'
+  }
+
+  const periodsByMonth = await periodsForInstallmentMonths(
+    input.periods,
+    schedule.map((item) => item.yearMonth),
+    input.selectedPeriod,
+    input.ensurePeriodForYearMonth,
+  )
+  const drafts = draftsForCardPayment({
+    payment,
+    paidAt: input.postedAt,
+    amountOverride: input.amount,
+    description: input.description,
+    periodsByMonth,
+  })
+  if (drafts.length !== schedule.length) return 'needs-period'
+  await createInstallmentExpenses(drafts, input.base, input.createExpense)
+  return 'saved'
 }

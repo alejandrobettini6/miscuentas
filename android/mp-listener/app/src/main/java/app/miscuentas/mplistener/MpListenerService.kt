@@ -66,6 +66,9 @@ class MpListenerService : NotificationListenerService() {
 
     companion object {
         private const val MERCADO_PAGO_PACKAGE = "com.mercadopago.wallet"
-        private val SPEND = Regex("pagaste|transferiste|enviaste|\\bqr\\b", RegexOption.IGNORE_CASE)
+        private val SPEND = Regex(
+            "pagaste|transferiste|enviaste|\\bqr\\b|tarjeta|\\bpos\\b|cuotas?",
+            RegexOption.IGNORE_CASE,
+        )
     }
 }

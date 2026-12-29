@@ -1,3 +1,10 @@
+import {
+  installmentAmountForPayment,
+  installmentCount,
+  isCreditCardPayment,
+  isPosPayment,
+} from './cardPayment'
+
 export interface MercadoPagoOrderItem {
   title?: string | null
   description?: string | null
@@ -12,12 +19,26 @@ export interface MercadoPagoTestPayment {
   description: string | null
   date_created: string
   payment_type_id: string
+  payment_method_id?: string | null
+  installments?: number | null
+  operation_type?: string | null
+  statement_descriptor?: string | null
+  transaction_details?: {
+    installment_amount?: number | null
+    total_paid_amount?: number | null
+  } | null
   /** Ítems del QR, si Mercado Pago los devuelve en el pago. */
   items?: MercadoPagoOrderItem[] | null
   additional_info?: { items?: MercadoPagoOrderItem[] | null } | null
   order?: { id?: string | number | null } | null
   point_of_interaction?: {
+    type?: string | null
+    sub_type?: string | null
     references?: Array<{ id?: string | null; type?: string | null }> | null
+    transaction_data?: {
+      qr_code?: string | null
+      qr_code_base64?: string | null
+    } | null
   } | null
 }
 
@@ -28,6 +49,10 @@ export interface TestPaymentNotice {
   postedAt: string
   /** Id o nombre de categoría que vino en el ítem, si hay uno solo. */
   categoryHint?: string
+  paymentTypeId?: string
+  installments?: number
+  installmentAmount?: number
+  totalAmount?: number
 }
 
 function formatArs(amount: number): string {
@@ -108,15 +133,24 @@ export function noticeFromTestPayment(
   if (!Number.isFinite(payment.transaction_amount) || payment.transaction_amount <= 0) {
     return null
   }
-  const amount = formatArs(payment.transaction_amount)
+  const credit = isCreditCardPayment(payment)
+  const count = installmentCount(payment)
+  const installmentAmount = installmentAmountForPayment(payment)
+  const noticeAmount = count > 1 ? installmentAmount : payment.transaction_amount
+  const amount = formatArs(noticeAmount)
   const detail = detailFromPayment(payment)
   const transfer = payment.payment_type_id === 'bank_transfer'
   const categoryHint = categoryHintFromPayment(payment)
+  const pos = isPosPayment(payment)
   return {
     externalId: `mptest${payment.id}`,
     title: transfer ? `Transferiste $${amount}` : `Pagaste $${amount}`,
     body: transfer ? `a ${detail}` : `en ${detail}`,
     postedAt: payment.date_created,
     ...(categoryHint ? { categoryHint } : {}),
+    ...(credit || pos || payment.payment_type_id === 'debit_card' || payment.payment_type_id === 'prepaid_card'
+      ? { paymentTypeId: payment.payment_type_id }
+      : {}),
+    ...(count > 1 ? { installments: count, installmentAmount, totalAmount: payment.transaction_amount } : {}),
   }
 }

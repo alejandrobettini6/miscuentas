@@ -170,6 +170,14 @@ export function MercadoPagoExpensePrompt({
           {formatMoneyLabel(review.amount, Currency.ARS)}
           {review.detail ? ` · ${review.detail}` : ''}
         </p>
+        {review.paymentTypeId === 'credit_card' || (review.installments ?? 1) > 1 ? (
+          <p className="mb-4 text-sm text-[var(--muted)]">
+            {review.paymentTypeId === 'credit_card' ? 'Tarjeta de crédito' : 'Pago'}
+            {(review.installments ?? 1) > 1
+              ? ` · ${review.installments} cuotas de ${formatMoneyLabel(review.amount, Currency.ARS)}. Se registra una cuota en cada mes.`
+              : ''}
+          </p>
+        ) : null}
 
         {showCurrencyToggle ? (
           <div className="mb-4 grid grid-cols-2 gap-1 rounded-xl bg-[var(--fill)] p-1">
