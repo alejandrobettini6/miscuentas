@@ -17,6 +17,10 @@ export interface MercadoPagoReview {
   category: Category | null
   customName: string | null
   postedAt: string
+  paymentTypeId?: string
+  installments?: number
+  installmentAmount?: number
+  totalAmount?: number
 }
 
 export interface MercadoPagoAutoExpense {
@@ -29,6 +33,10 @@ export interface MercadoPagoAutoExpense {
   category: Category
   customName: string | null
   postedAt: string
+  paymentTypeId?: string
+  installments?: number
+  installmentAmount?: number
+  totalAmount?: number
 }
 
 export type MercadoPagoPlan =
@@ -51,6 +59,10 @@ export function planMercadoPagoNotice(input: {
   body: string
   categoryHint?: string
   postedAt: string
+  paymentTypeId?: string
+  installments?: number
+  installmentAmount?: number
+  totalAmount?: number
   enabledAccounts: AccountType[]
   enabledFixed: Category[]
   customCategories: string[]
@@ -62,6 +74,21 @@ export function planMercadoPagoNotice(input: {
       noticeId: input.noticeId,
       externalId: input.externalId,
     }
+  }
+
+  const paymentTypeId = input.paymentTypeId ?? parsed.paymentTypeId
+  const installments = input.installments ?? parsed.installments
+  const installmentAmount = input.installmentAmount ?? parsed.installmentAmount
+  const totalAmount = input.totalAmount ?? parsed.totalAmount
+  const amount =
+    installments && installments > 1 && installmentAmount && installmentAmount > 0
+      ? installmentAmount
+      : parsed.amount
+  const cardFields = {
+    ...(paymentTypeId ? { paymentTypeId } : {}),
+    ...(installments && installments > 1 ? { installments } : {}),
+    ...(installmentAmount ? { installmentAmount } : {}),
+    ...(totalAmount ? { totalAmount } : {}),
   }
 
   const accountType = accountForMercadoPagoExpense(input.enabledAccounts)
@@ -83,13 +110,14 @@ export function planMercadoPagoNotice(input: {
       expense: {
         noticeId: input.noticeId,
         externalId: input.externalId,
-        amount: parsed.amount,
+        amount,
         currency: Currency.ARS,
         detail,
         accountType,
         category: match.category,
         customName: null,
         postedAt: input.postedAt,
+        ...cardFields,
       },
     }
   }
@@ -100,13 +128,14 @@ export function planMercadoPagoNotice(input: {
       noticeId: input.noticeId,
       externalId: input.externalId,
       kind: parsed.kind,
-      amount: parsed.amount,
+      amount,
       currency: Currency.ARS,
       detail,
       accountType,
       category: match?.category ?? null,
       customName: match?.customName ?? null,
       postedAt: input.postedAt,
+      ...cardFields,
     },
   }
 }

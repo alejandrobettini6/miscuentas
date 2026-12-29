@@ -4,13 +4,22 @@ export interface ParsedMercadoPagoNotice {
   kind: MercadoPagoNoticeKind
   amount: number
   merchant: string
+  paymentTypeId?: string
+  installments?: number
+  installmentAmount?: number
+  totalAmount?: number
 }
 
 const INCOMING =
   /recibiste|te enviaron|te transfirieron|te mandaron|ingres[oó] dinero|rendimiento/i
 const TRANSFER =
   /transferiste|le transferiste|enviaste|le enviaste|transferencia enviada/i
-const PAYMENT = /pagaste|pago con qr|pagaste con qr|pago aprobado|\bqr\b/i
+const PAYMENT =
+  /pagaste|pago con qr|pagaste con qr|pago aprobado|pago con tarjeta|compra aprobada|\bqr\b|\btarjeta\b|\bpos\b/i
+const CREDIT_CARD = /tarjeta de cr[eé]dito|cr[eé]dito/i
+const INSTALLMENTS = /\b(\d{1,2})\s*cuotas?\b/i
+const INSTALLMENT_OF = /\bcuota\s+(\d{1,2})\s+de\s+(\d{1,2})\b/i
+const INSTALLMENT_AMOUNT = /\bcuotas?\s+de\s+\$?\s*(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?/i
 
 const MONEY =
   /\$?\s*(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?/
@@ -35,7 +44,7 @@ function merchantAfterAmount(text: string): string {
 }
 
 const DETAIL_NOISE =
-  /pagaste|pago con qr|pagaste con qr|pago aprobado|transferiste|le transferiste|enviaste|le enviaste|transferencia enviada|transferencia|\bqr\b|con mercado\s*pago/gi
+  /pagaste|pago con qr|pagaste con qr|pago aprobado|pago con tarjeta|compra aprobada|transferiste|le transferiste|enviaste|le enviaste|transferencia enviada|transferencia|\bqr\b|\bpos\b|con mercado\s*pago|con tarjeta de cr[eé]dito|con tarjeta de d[eé]bito|tarjeta de cr[eé]dito|tarjeta de d[eé]bito|\b\d{1,2}\s*cuotas?\b|\bcuota\s+\d{1,2}\s+de\s+\d{1,2}\b/gi
 
 function leftoverNoticeDetail(title: string, body: string): string {
   const collapsed = `${title} ${body}`
@@ -91,11 +100,53 @@ export function parseMercadoPagoNotification(
   if (amount == null) return null
 
   const merchant = merchantAfterAmount(text)
+    .replace(/\b\d{1,2}\s*cuotas?\b/gi, ' ')
+    .replace(/\bcon\s+tarjeta de cr[eé]dito\b/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  const extras = installmentInfoFromText(text, amount)
   if (TRANSFER.test(text)) {
     return { kind: 'transfer', amount, merchant }
   }
   if (PAYMENT.test(text)) {
-    return { kind: 'payment', amount, merchant }
+    return { kind: 'payment', amount: extras.amount, merchant, ...extras.fields }
   }
   return null
+}
+
+function installmentInfoFromText(
+  text: string,
+  parsedAmount: number,
+): {
+  amount: number
+  fields: Pick<
+    ParsedMercadoPagoNotice,
+    'paymentTypeId' | 'installments' | 'installmentAmount' | 'totalAmount'
+  >
+} {
+  const credit = CREDIT_CARD.test(text)
+  const ofMatch = text.match(INSTALLMENT_OF)
+  const countMatch = text.match(INSTALLMENTS)
+  const count = Number(ofMatch?.[2] ?? countMatch?.[1] ?? 1)
+  const cuotaAmountMatch = text.match(INSTALLMENT_AMOUNT)
+  let installmentAmount: number | undefined
+  if (cuotaAmountMatch?.[1]) {
+    const intPart = cuotaAmountMatch[1].replace(/\./g, '')
+    const decimals = cuotaAmountMatch[2] ?? '0'
+    const value = Number(`${intPart}.${decimals}`)
+    if (Number.isFinite(value) && value > 0) installmentAmount = Math.round(value * 100) / 100
+  }
+  const fields: Pick<
+    ParsedMercadoPagoNotice,
+    'paymentTypeId' | 'installments' | 'installmentAmount' | 'totalAmount'
+  > = {}
+  if (credit) fields.paymentTypeId = 'credit_card'
+  if (Number.isInteger(count) && count > 1 && count <= 48) {
+    fields.installments = count
+    fields.totalAmount = parsedAmount
+    const cuota = installmentAmount ?? Math.round((parsedAmount / count) * 100) / 100
+    fields.installmentAmount = cuota
+    return { amount: cuota, fields }
+  }
+  return { amount: parsedAmount, fields }
 }

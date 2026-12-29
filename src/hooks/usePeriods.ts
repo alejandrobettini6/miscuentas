@@ -2,7 +2,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuthContext } from '@/contexts/AuthContext'
 import { useSettingsContext } from '@/contexts/SettingsContext'
 import { getPeriodRepository } from '@/repositories'
+import { PeriodService } from '@/services/PeriodService'
 import { MonthMode, PeriodStatus } from '@/types/enums'
+import type { Period } from '@/types/models'
 import { queryKeys } from './queryKeys'
 
 export function usePeriods() {
@@ -52,6 +54,26 @@ export function usePeriods() {
   const activePeriod =
     periods.find((p) => p.status === PeriodStatus.ACTIVE) ?? null
 
+  const ensurePeriodForYearMonth = async (yearMonth: string): Promise<Period | null> => {
+    if (!user || !settings) return null
+    let list = await repo.list(user.id)
+    const existing = list.find((period) => period.yearMonth === yearMonth)
+    if (existing) return existing
+    let guard = 0
+    while (guard++ < 36) {
+      const last = PeriodService.sortPeriods(list).at(-1)
+      if (last && last.yearMonth >= yearMonth) break
+      await repo.createNextPeriod(user.id, settings.monthlyLimit)
+      list = await repo.list(user.id)
+      const created = list.find((period) => period.yearMonth === yearMonth)
+      if (created) {
+        await queryClient.invalidateQueries({ queryKey: ['periods', userId] })
+        return created
+      }
+    }
+    return list.find((period) => period.yearMonth === yearMonth) ?? null
+  }
+
   return {
     periods,
     activePeriod,
@@ -60,6 +82,7 @@ export function usePeriods() {
     isClosing: closeMutation.isPending,
     advanceNextPeriod: advanceMutation.mutateAsync,
     isAdvancing: advanceMutation.isPending,
+    ensurePeriodForYearMonth,
     refresh: () =>
       queryClient.invalidateQueries({ queryKey: ['periods', userId] }),
   }

@@ -26,7 +26,13 @@ export function MercadoPagoSavedNotice({ expense, onClose }: MercadoPagoSavedNot
   }, [expense.externalId, onClose])
 
   const category = expense.customName ?? CATEGORY_LABELS[expense.category]
-  const detail = [formatMoneyLabel(expense.amount, expense.currency), expense.detail, category]
+  const detail = [
+    formatMoneyLabel(expense.amount, expense.currency),
+    expense.detail,
+    category,
+    expense.paymentTypeId === 'credit_card' ? 'Tarjeta de crédito' : null,
+    (expense.installments ?? 1) > 1 ? `${expense.installments} cuotas` : null,
+  ]
     .filter(Boolean)
     .join(' · ')
 

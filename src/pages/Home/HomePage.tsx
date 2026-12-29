@@ -90,6 +90,12 @@ import { tripAsCategoryLabel } from '@/services/TripCategoryMapper'
 import { VisibilityProjector } from '@/services/VisibilityProjector'
 import { SavingsService } from '@/services/SavingsService'
 import { MercadoPagoService, type MercadoPagoPendingPayment } from '@/services/MercadoPagoService'
+import { buildInstallmentSchedule } from '@/services/mercadopago/cardPayment'
+import {
+  createInstallmentExpenses,
+  draftsForCardPayment,
+  periodsForInstallmentMonths,
+} from '@/services/mercadopago/registerInstallments'
 import {
   needsExchangeRates,
   resolveAccountingCurrency,
@@ -160,6 +166,7 @@ export function HomePage() {
     isClosing,
     advanceNextPeriod,
     isAdvancing,
+    ensurePeriodForYearMonth,
     refresh: refreshPeriods,
   } = usePeriods()
   const { trips } = useTrips()
@@ -304,8 +311,50 @@ export function HomePage() {
     }
     setMercadoPagoBusy(true)
     try {
-      const expense = await createExpense({ ...input, periodId: activePeriod.id })
-      await MercadoPagoService.review(payment.id, 'accepted', expense.id)
+      const cardPayment = {
+        payment_type_id: payment.paymentType,
+        installments: payment.installments,
+        transaction_amount: payment.totalAmount ?? payment.amount,
+        transaction_details: { installment_amount: payment.installmentAmount },
+      }
+      const schedule = buildInstallmentSchedule(cardPayment, payment.paidAt)
+      let expenseId: string
+      if (schedule.length > 1) {
+        const periodsByMonth = await periodsForInstallmentMonths(
+          periods,
+          schedule.map((item) => item.yearMonth),
+          selectedPeriod ?? activePeriod,
+          ensurePeriodForYearMonth,
+        )
+        const drafts = draftsForCardPayment({
+          payment: cardPayment,
+          paidAt: payment.paidAt,
+          amountOverride: input.originalAmount,
+          description: input.description ?? null,
+          periodsByMonth,
+        })
+        if (drafts.length !== schedule.length) {
+          throw new Error('No se pudieron abrir los meses de las cuotas')
+        }
+        const created = await createInstallmentExpenses(
+          drafts,
+          {
+            accountType: input.accountType,
+            category: input.category,
+            originalCurrency: input.originalCurrency,
+            customExchangeRate: input.customExchangeRate,
+          },
+          createExpense,
+        )
+        const first = created[0] as { id?: string } | undefined
+        if (!first?.id) throw new Error('No se pudo registrar la primera cuota')
+        expenseId = first.id
+        await refreshPeriods()
+      } else {
+        const expense = await createExpense({ ...input, periodId: activePeriod.id })
+        expenseId = expense.id
+      }
+      await MercadoPagoService.review(payment.id, 'accepted', expenseId)
       setDismissedMercadoPagoIds((current) =>
         current.includes(payment.id) ? current : [...current, payment.id],
       )
@@ -1634,6 +1683,7 @@ export function HomePage() {
           periods={periods}
           selectedPeriod={selectedPeriod ?? null}
           createExpense={createExpense}
+          ensurePeriodForYearMonth={ensurePeriodForYearMonth}
           pendingListOpen={pendingRecordsOpen}
           onClosePendingList={() => setPendingRecordsOpen(false)}
           onPendingCountChange={setPendingRecordsCount}

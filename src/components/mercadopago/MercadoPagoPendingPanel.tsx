@@ -37,6 +37,8 @@ export function MercadoPagoPendingPanel({
               <p className="text-sm font-medium text-[var(--text)]">
                 {item.kind === 'transfer' ? 'Transferencia' : 'Pago'} ·{' '}
                 {formatMoneyLabel(item.amount, item.currency ?? Currency.ARS)}
+                {item.paymentTypeId === 'credit_card' ? ' · Tarjeta de crédito' : ''}
+                {(item.installments ?? 1) > 1 ? ` · ${item.installments} cuotas` : ''}
               </p>
               {item.detail ? (
                 <p className="mt-1 text-sm text-[var(--muted)]">{item.detail}</p>

@@ -22,6 +22,10 @@ export interface MercadoPagoPendingPayment {
   paidAt: string
   status: MercadoPagoReviewStatus
   createdAt: string
+  paymentType: string | null
+  installments: number
+  installmentAmount: number | null
+  totalAmount: number | null
 }
 
 export interface MercadoPagoSyncResult {
@@ -44,6 +48,10 @@ interface PendingPaymentRow {
   paid_at: string
   status: MercadoPagoReviewStatus
   created_at: string
+  payment_type?: string | null
+  installments?: number | null
+  installment_amount?: number | string | null
+  total_amount?: number | string | null
 }
 
 function assertSupabaseMode() {
@@ -63,6 +71,11 @@ function mapPending(row: PendingPaymentRow): MercadoPagoPendingPayment {
     paidAt: row.paid_at,
     status: row.status,
     createdAt: row.created_at,
+    paymentType: row.payment_type ?? null,
+    installments: Number(row.installments ?? 1) || 1,
+    installmentAmount:
+      row.installment_amount == null ? null : Number(row.installment_amount),
+    totalAmount: row.total_amount == null ? null : Number(row.total_amount),
   }
 }
 
@@ -90,16 +103,27 @@ export class MercadoPagoService {
 
   static async listPending(userId: string): Promise<MercadoPagoPendingPayment[]> {
     assertSupabaseMode()
-    const { data, error } = await getSupabaseClient()
+    const client = getSupabaseClient()
+    const fullSelect =
+      'id,provider_payment_id,payment_method,payment_type,installments,installment_amount,total_amount,amount,currency,description,paid_at,status,created_at'
+    const legacySelect =
+      'id,provider_payment_id,payment_method,amount,currency,description,paid_at,status,created_at'
+    const first = await client
       .from('mercadopago_pending_payments')
-      .select(
-        'id,provider_payment_id,payment_method,amount,currency,description,paid_at,status,created_at',
-      )
+      .select(fullSelect)
       .eq('user_id', userId)
       .eq('status', 'pending')
       .order('paid_at', { ascending: false })
-    if (error) throw error
-    return ((data ?? []) as PendingPaymentRow[]).map(mapPending)
+    const result = first.error
+      ? await client
+          .from('mercadopago_pending_payments')
+          .select(legacySelect)
+          .eq('user_id', userId)
+          .eq('status', 'pending')
+          .order('paid_at', { ascending: false })
+      : first
+    if (result.error) throw result.error
+    return ((result.data ?? []) as PendingPaymentRow[]).map(mapPending)
   }
 
   static async startOAuth(): Promise<string> {

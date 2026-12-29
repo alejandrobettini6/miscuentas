@@ -18,6 +18,10 @@ export interface MpNotice {
   categoryHint?: string
   postedAt: string
   origin: 'local' | 'remote'
+  paymentTypeId?: string
+  installments?: number
+  installmentAmount?: number
+  totalAmount?: number
 }
 
 function tokenKey(userId: string): string {
@@ -48,6 +52,10 @@ export interface MercadoPagoPendingRecord {
   category: Category | null
   customName: string | null
   postedAt: string
+  paymentTypeId?: string
+  installments?: number
+  installmentAmount?: number
+  totalAmount?: number
 }
 
 function randomToken(): string {
@@ -118,6 +126,10 @@ export function enqueueLocalMercadoPagoNotice(
     categoryHint?: string
     postedAt?: string
     externalId?: string
+    paymentTypeId?: string
+    installments?: number
+    installmentAmount?: number
+    totalAmount?: number
   },
 ): MpNotice | null {
   if (input.externalId && wasMercadoPagoApplied(userId, input.externalId)) return null
@@ -143,6 +155,10 @@ export function enqueueLocalMercadoPagoNotice(
     ...(input.categoryHint ? { categoryHint: input.categoryHint } : {}),
     postedAt: input.postedAt ?? new Date().toISOString(),
     origin: 'local',
+    ...(input.paymentTypeId ? { paymentTypeId: input.paymentTypeId } : {}),
+    ...(input.installments ? { installments: input.installments } : {}),
+    ...(input.installmentAmount ? { installmentAmount: input.installmentAmount } : {}),
+    ...(input.totalAmount ? { totalAmount: input.totalAmount } : {}),
   }
   writeLocal(userId, [...readLocal(userId), notice])
   return notice
@@ -253,6 +269,10 @@ interface SyncNotice {
   body: string
   categoryHint?: string
   postedAt: string
+  paymentTypeId?: string
+  installments?: number
+  installmentAmount?: number
+  totalAmount?: number
 }
 
 /** Trae los cobros de Mercado Pago y los deja en la bandeja. */

@@ -72,6 +72,24 @@ describe('planMercadoPagoNotice', () => {
     expect(plan.review.detail).toBe('TITLE · DESCRIPTION')
   })
 
+  it('conserva tarjeta de crédito y cuotas sin volver a partir el monto', () => {
+    const plan = planMercadoPagoNotice({
+      ...base,
+      title: 'Pagaste $3.000',
+      body: 'en Farmacity',
+      paymentTypeId: 'credit_card',
+      installments: 3,
+      installmentAmount: 3000,
+      totalAmount: 9000,
+    })
+    expect(plan.type).toBe('auto')
+    if (plan.type !== 'auto') return
+    expect(plan.expense.amount).toBe(3000)
+    expect(plan.expense.installments).toBe(3)
+    expect(plan.expense.paymentTypeId).toBe('credit_card')
+    expect(plan.expense.detail).toBe('Farmacity')
+  })
+
   it('siempre pide categoría en una transferencia', () => {
     const plan = planMercadoPagoNotice({
       ...base,

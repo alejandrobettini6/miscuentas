@@ -22,11 +22,34 @@ export async function fetchMercadoPagoNotices(token: string): Promise<TestPaymen
   }
   const payload = (await response.json()) as { results?: MercadoPagoTestPayment[] }
   const payments = await Promise.all(
-    (payload.results ?? []).map((payment) => withOrderCategory(payment, token)),
+    (payload.results ?? []).map(async (payment) =>
+      withOrderCategory(await withCardDetails(payment, token), token),
+    ),
   )
   return payments
     .map((payment) => noticeFromTestPayment(payment))
     .filter((notice): notice is TestPaymentNotice => notice != null)
+}
+
+async function withCardDetails(
+  payment: MercadoPagoTestPayment,
+  token: string,
+): Promise<MercadoPagoTestPayment> {
+  const needsDetails =
+    payment.payment_type_id === 'credit_card' &&
+    (payment.installments == null || payment.transaction_details?.installment_amount == null)
+  if (!needsDetails) return payment
+  try {
+    const response = await fetch(
+      `https://api.mercadopago.com/v1/payments/${encodeURIComponent(String(payment.id))}`,
+      { headers: { Authorization: `Bearer ${token}` } },
+    )
+    if (!response.ok) return payment
+    const full = (await response.json()) as MercadoPagoTestPayment
+    return { ...payment, ...full }
+  } catch {
+    return payment
+  }
 }
 
 async function withOrderCategory(
