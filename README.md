@@ -165,3 +165,43 @@ El período de gastos **no se corta por calendario**: acumula hasta que hagas **
 Nota: el subdominio `*.supabase.co` que aparece en la pantalla de Google **no es un secreto**; es el identificador público del proyecto. Para ocultarlo por completo se necesita Custom Domain de Supabase (de pago).
 
 ---
+
+## Integración con Mercado Pago
+
+La integración consulta pagos aprobados con tarjeta o QR al iniciar la app. Las transferencias P2P quedan excluidas. Los pagos detectados se pueden aceptar, editar o rechazar; si cerrás el modal quedan en **Pendientes de Mercado Pago**.
+
+### Preparar Supabase
+
+1. Configurá `VITE_DATA_MODE=supabase` en el entorno de la app y asegurate de que Supabase Auth esté habilitado.
+2. Ejecutá `supabase/migration_mercadopago.sql` en el SQL Editor si todavía no lo hiciste. El modo de prueba de abajo no necesita la migración OAuth.
+3. Instalá Supabase CLI y vinculá el proyecto con `supabase link --project-ref TU_PROJECT_REF`.
+4. Generá una llave de cifrado de 32 bytes con `openssl rand -base64 32`. Guardala como secreto de Edge Functions junto con los orígenes permitidos:
+
+```bash
+supabase secrets set MP_TOKEN_ENCRYPTION_KEY='PEGAR_LLAVE_GENERADA' ALLOWED_ORIGINS='https://alejandrobettini6.github.io,http://localhost:5173'
+```
+
+Para probar con tu compradora sin OAuth, guardá el **User ID numérico** de la cuenta compradora de prueba como secreto de Edge Functions. El modo de prueba usa el Access Token del vendedor que recibe tu QR y filtra los pagos de esa compradora:
+
+```bash
+supabase secrets set MP_TEST_BUYER_ID='ID_NUMERICO_DE_LA_COMPRADORA'
+```
+
+Supabase provee `SUPABASE_URL`, `SUPABASE_ANON_KEY` y `SUPABASE_SERVICE_ROLE_KEY` a las Edge Functions. No agregues access tokens al repo, al `.env` del frontend o a variables `VITE_*`.
+
+5. Desplegá las funciones:
+
+```bash
+supabase functions deploy mercadopago-connect
+supabase functions deploy mercadopago-sync
+supabase functions deploy mercadopago-review
+supabase functions deploy mercadopago-disconnect
+```
+
+### Vincular la cuenta
+
+En **Configuración → Mercado Pago**, pegá el Access Token de prueba de la cuenta vendedora que recibe el QR. La app lo valida en el servidor y lo guarda cifrado. Después pagá ese QR con la cuenta compradora de prueba y tocá **Sincronizar ahora**. La app importará el pago como pendiente si el `payer.id` coincide con `MP_TEST_BUYER_ID`.
+
+Este modo permite probar pagos a los QR de la cuenta vendedora conectada. No representa el historial completo de compras de la cuenta compradora ni detecta pagos que esa compradora hizo en otros comercios. La integración OAuth de comprador queda aparte y requiere credenciales OAuth sandbox que Mercado Pago exponga para la aplicación.
+
+---

@@ -88,6 +88,16 @@ export class SupabaseExpenseRepository implements ExpenseRepository {
       .select('*')
       .single()
 
+    if (error?.code === '23505') {
+      const { data: existing, error: lookupError } = await supabase
+        .from('expenses')
+        .select('*')
+        .eq('id', expense.id)
+        .eq('user_id', userId)
+        .maybeSingle()
+      if (lookupError) throw lookupError
+      if (existing) return mapRow(existing as ExpenseRow)
+    }
     if (error) throw error
     return mapRow(data as ExpenseRow)
   }

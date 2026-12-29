@@ -69,7 +69,7 @@ export class ExpenseService {
     const iso = now.toISOString()
 
     return {
-      id: createId(),
+      id: input.id ?? createId(),
       userId,
       periodId: input.periodId,
       accountType: input.accountType,

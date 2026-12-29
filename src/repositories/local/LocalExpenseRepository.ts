@@ -25,6 +25,8 @@ export class LocalExpenseRepository implements ExpenseRepository {
   ): Promise<Expense> {
     const expense = ExpenseService.buildExpense(userId, input, settings)
     const all = await this.list(userId)
+    const existing = all.find((item) => item.id === expense.id)
+    if (existing) return existing
     all.push(expense)
     writeJson(expensesKey(userId), all)
     return expense

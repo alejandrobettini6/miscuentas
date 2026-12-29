@@ -7,6 +7,7 @@ import { ExpenseSearchResultRow } from '@/components/expenses/ExpenseSearchResul
 import { Header } from '@/components/layout/Header'
 import { SideMenu } from '@/components/layout/SideMenu'
 import { UndoBar, createUndoDeadline } from '@/components/layout/UndoBar'
+import { MercadoPagoExpenseModal } from '@/components/import/MercadoPagoExpenseModal'
 import {
   draftToSettingsInput,
   type OnboardingDraft,
@@ -67,6 +68,7 @@ import { useSettingsContext } from '@/contexts/SettingsContext'
 import { useAmountsVisibility } from '@/hooks/useAmountsVisibility'
 import { useExpenses } from '@/hooks/useExpenses'
 import { useIncomes } from '@/hooks/useIncomes'
+import { useMercadoPago } from '@/hooks/useMercadoPago'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { usePeriods } from '@/hooks/usePeriods'
 import { useSummary } from '@/hooks/useSummary'
@@ -87,6 +89,7 @@ import {
 import { tripAsCategoryLabel } from '@/services/TripCategoryMapper'
 import { VisibilityProjector } from '@/services/VisibilityProjector'
 import { SavingsService } from '@/services/SavingsService'
+import { MercadoPagoService, type MercadoPagoPendingPayment } from '@/services/MercadoPagoService'
 import {
   needsExchangeRates,
   resolveAccountingCurrency,
@@ -112,6 +115,7 @@ import {
 import type {
   CategoryRow as CategoryRowModel,
   CombinedCategoryRow,
+  CreateExpenseInput,
   Expense,
   Period,
 } from '@/types/models'
@@ -159,6 +163,7 @@ export function HomePage() {
     refresh: refreshPeriods,
   } = usePeriods()
   const { trips } = useTrips()
+  const mercadoPago = useMercadoPago(true)
   const { isOnline, pendingCount } = useOnlineStatus()
   const [amountsHidden, toggleAmountsHidden] = useAmountsVisibility()
 
@@ -185,6 +190,9 @@ export function HomePage() {
   const [selectedPeriodId, setSelectedPeriodId] = useState<string | null>(null)
   const [menuOpen, setMenuOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [mercadoPagoReviewOpen, setMercadoPagoReviewOpen] = useState(false)
+  const [mercadoPagoBusy, setMercadoPagoBusy] = useState(false)
+  const [dismissedMercadoPagoIds, setDismissedMercadoPagoIds] = useState<string[]>([])
   const [importOpen, setImportOpen] = useState(false)
   const [importStatementOpen, setImportStatementOpen] = useState(false)
   const [onboardingOpen, setOnboardingOpen] = useState(false)
@@ -258,6 +266,88 @@ export function HomePage() {
     periods.find((p) => p.id === selectedPeriodId) ?? activePeriod
   const isReadOnly =
     !selectedPeriod || selectedPeriod.status === PeriodStatus.CLOSED
+  const firstUndismissedMercadoPagoPayment = mercadoPago.pendingPayments.find(
+    (payment) => !dismissedMercadoPagoIds.includes(payment.id),
+  ) ?? null
+  const canAutoOpenMercadoPago = Boolean(
+    settings?.onboardingCompleted &&
+      !onboardingOpen &&
+      !settingsOpen &&
+      !menuOpen &&
+      !importOpen &&
+      !importStatementOpen &&
+      !confirmAdvancePeriod &&
+      !amountMode &&
+      !deleteTarget &&
+      !removeCategoryTarget &&
+      !detailsRow &&
+      !closeSavingsFlow &&
+      !tripHistoryOpen &&
+      !savingsPanelOpen &&
+      Boolean(activePeriod),
+  )
+  const mercadoPagoPaymentToReview = mercadoPagoReviewOpen
+    ? mercadoPago.pendingPayments[0] ?? null
+    : canAutoOpenMercadoPago
+      ? firstUndismissedMercadoPagoPayment
+      : null
+
+  const handleAcceptMercadoPagoPayment = async (
+    input: CreateExpenseInput,
+    payment: MercadoPagoPendingPayment,
+  ) => {
+    if (!settings || !activePeriod || activePeriod.status === PeriodStatus.CLOSED) {
+      toast.error('No hay un período abierto para registrar el gasto')
+      return
+    }
+    setMercadoPagoBusy(true)
+    try {
+      const expense = await createExpense({ ...input, periodId: activePeriod.id })
+      await MercadoPagoService.review(payment.id, 'accepted', expense.id)
+      setDismissedMercadoPagoIds((current) =>
+        current.includes(payment.id) ? current : [...current, payment.id],
+      )
+      setMercadoPagoReviewOpen(false)
+      await Promise.all([mercadoPago.refresh(), refreshExpenses()])
+      toast.success('Gasto de Mercado Pago registrado')
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : 'No se pudo completar el registro; el pago sigue pendiente',
+      )
+    } finally {
+      setMercadoPagoBusy(false)
+    }
+  }
+
+  const handleRejectMercadoPagoPayment = async (payment: MercadoPagoPendingPayment) => {
+    setMercadoPagoBusy(true)
+    try {
+      await MercadoPagoService.review(payment.id, 'rejected')
+      setDismissedMercadoPagoIds((current) =>
+        current.includes(payment.id) ? current : [...current, payment.id],
+      )
+      setMercadoPagoReviewOpen(false)
+      await mercadoPago.refresh()
+      toast.success('Pago descartado')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'No se pudo descartar el pago')
+    } finally {
+      setMercadoPagoBusy(false)
+    }
+  }
+
+  const handleCloseMercadoPagoReview = () => {
+    if (mercadoPagoPaymentToReview) {
+      setDismissedMercadoPagoIds((current) =>
+        current.includes(mercadoPagoPaymentToReview.id)
+          ? current
+          : [...current, mercadoPagoPaymentToReview.id],
+      )
+    }
+    setMercadoPagoReviewOpen(false)
+  }
 
   const mergedExpenseIds = useMemo(() => collectMergedExpenseIds(trips), [trips])
 
@@ -1347,6 +1437,12 @@ export function HomePage() {
         }}
         onOpenImport={() => setImportOpen(true)}
         onOpenCardStatementImport={() => setImportStatementOpen(true)}
+        onOpenMercadoPagoReview={
+          MercadoPagoService.isAvailable()
+            ? () => setMercadoPagoReviewOpen(true)
+            : undefined
+        }
+        mercadoPagoPendingCount={mercadoPago.pendingPayments.length}
         onToggleTripsModule={async () => {
           if (!settings) return
           try {
@@ -1511,6 +1607,18 @@ export function HomePage() {
           busy={closeSavingsBusy || isClosing}
           onConfirm={(locationName) => void handleCloseSavingsConfirm(locationName)}
           onCancel={handleCloseSavingsCancel}
+        />
+      )}
+
+      {settings && (
+        <MercadoPagoExpenseModal
+          payment={mercadoPagoPaymentToReview}
+          settings={settings}
+          periodId={activePeriod?.id ?? null}
+          busy={mercadoPagoBusy}
+          onClose={handleCloseMercadoPagoReview}
+          onAccept={(input, payment) => void handleAcceptMercadoPagoPayment(input, payment)}
+          onReject={(payment) => void handleRejectMercadoPagoPayment(payment)}
         />
       )}
 
