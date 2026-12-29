@@ -1,5 +1,5 @@
 import { DEFAULT_SETTINGS } from '@/constants/categories'
-import { AccountType, Category, Currency } from '@/types/enums'
+import { AccountType, AiProvider, Category, Currency } from '@/types/enums'
 import type { Expense, Income, Settings } from '@/types/models'
 
 export const PERIOD_ID = '11111111-1111-4111-8111-111111111111'
@@ -22,6 +22,14 @@ export function testSettings(partial: Partial<Settings> = {}): Settings {
     tripsModuleEnabled: true,
     savingsLocations: [...DEFAULT_SETTINGS.savingsLocations],
     savingsBalances: { ...DEFAULT_SETTINGS.savingsBalances },
+    quarterlyReportDay: DEFAULT_SETTINGS.quarterlyReportDay,
+    quarterlyReportMonths: [...DEFAULT_SETTINGS.quarterlyReportMonths] as [
+      number,
+      number,
+      number,
+      number,
+    ],
+    aiProvider: DEFAULT_SETTINGS.aiProvider ?? AiProvider.GEMINI,
     updatedAt: new Date().toISOString(),
     ...partial,
   }

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { AddCategoryRow } from '@/components/expenses/AddCategoryRow'
 import { CategoryRow } from '@/components/expenses/CategoryRow'
@@ -54,6 +54,11 @@ const SavingsPanel = lazy(() =>
     default: m.SavingsPanel,
   })),
 )
+const QuarterlyReportPanel = lazy(() =>
+  import('@/components/reports/QuarterlyReportPanel').then((m) => ({
+    default: m.QuarterlyReportPanel,
+  })),
+)
 import { MonthlySummaryCard } from '@/components/summary/MonthlySummaryCard'
 import { IncomePanel } from '@/components/income/IncomePanel'
 import { MercadoPagoInboxHost } from '@/components/mercadopago/MercadoPagoInboxHost'
@@ -71,6 +76,7 @@ import { useIncomes } from '@/hooks/useIncomes'
 import { useMercadoPago } from '@/hooks/useMercadoPago'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { usePeriods } from '@/hooks/usePeriods'
+import { useQuarterlyReports } from '@/hooks/useQuarterlyReports'
 import { useSummary } from '@/hooks/useSummary'
 import { useTrips } from '@/hooks/useTrips'
 import { getTripRepository } from '@/repositories'
@@ -89,6 +95,7 @@ import {
 import { tripAsCategoryLabel } from '@/services/TripCategoryMapper'
 import { VisibilityProjector } from '@/services/VisibilityProjector'
 import { SavingsService } from '@/services/SavingsService'
+import { QuarterReportService } from '@/services/QuarterReportService'
 import { MercadoPagoService, type MercadoPagoPendingPayment } from '@/services/MercadoPagoService'
 import { buildInstallmentSchedule } from '@/services/mercadopago/cardPayment'
 import {
@@ -124,6 +131,7 @@ import type {
   CreateExpenseInput,
   Expense,
   Period,
+  QuarterlyReport,
 } from '@/types/models'
 import { getMonthLabelFromKey, getYearMonthKey, nextYearMonth } from '@/utils/date'
 import { getErrorMessage } from '@/utils/errors'
@@ -168,7 +176,13 @@ export function HomePage() {
     isAdvancing,
     ensurePeriodForYearMonth,
     refresh: refreshPeriods,
+    isLoading: isPeriodsLoading,
   } = usePeriods()
+  const {
+    reports: quarterlyReports,
+    refresh: refreshQuarterlyReports,
+    markSeen: markQuarterlyReportSeen,
+  } = useQuarterlyReports()
   const { trips } = useTrips()
   const mercadoPago = useMercadoPago(true)
   const { isOnline, pendingCount } = useOnlineStatus()
@@ -230,6 +244,8 @@ export function HomePage() {
   })
   const [tripHistoryOpen, setTripHistoryOpen] = useState(false)
   const [savingsPanelOpen, setSavingsPanelOpen] = useState(false)
+  const [openReport, setOpenReport] = useState<QuarterlyReport | null>(null)
+  const reportSyncRef = useRef(false)
   const [closeSavingsFlow, setCloseSavingsFlow] = useState<{
     mode: 'beforeClose' | 'catchUp'
     period: Period
@@ -293,6 +309,7 @@ export function HomePage() {
       !closeSavingsFlow &&
       !tripHistoryOpen &&
       !savingsPanelOpen &&
+      !openReport &&
       Boolean(activePeriod),
   )
   const mercadoPagoPaymentToReview = mercadoPagoReviewOpen
@@ -526,6 +543,52 @@ export function HomePage() {
   const mutationsLocked =
     isExpenseMutating || isIncomeMutating || isClosing || busyRowKey !== null
   const isLoadingData = isLoading || isIncomesLoading
+
+  useEffect(() => {
+    if (!user || !settings?.onboardingCompleted || isLoadingData || isPeriodsLoading) {
+      return
+    }
+    if (reportSyncRef.current) return
+    reportSyncRef.current = true
+    void (async () => {
+      try {
+        const reports = await QuarterReportService.syncDueReports({
+          userId: user.id,
+          settings,
+          periods,
+          expenses: allExpenses,
+          incomes: allIncomes,
+        })
+        await refreshQuarterlyReports()
+        const unseen = QuarterReportService.latestUnseen(reports)
+        if (
+          unseen &&
+          !onboardingOpen &&
+          !settingsOpen &&
+          !menuOpen &&
+          !savingsPanelOpen
+        ) {
+          setOpenReport(unseen)
+        }
+      } catch (error) {
+        reportSyncRef.current = false
+        toast.error(getErrorMessage(error, 'No se pudieron generar los reportes'))
+      }
+    })()
+  }, [
+    user,
+    settings,
+    isLoadingData,
+    isPeriodsLoading,
+    periods,
+    allExpenses,
+    allIncomes,
+    refreshQuarterlyReports,
+    onboardingOpen,
+    settingsOpen,
+    menuOpen,
+    savingsPanelOpen,
+  ])
 
   const handleRequestClosePeriod = useCallback(async (): Promise<boolean> => {
     if (!settings || !activePeriod) return false
@@ -1512,6 +1575,8 @@ export function HomePage() {
         }}
         onOpenTripHistory={() => setTripHistoryOpen(true)}
         onOpenSavings={() => setSavingsPanelOpen(true)}
+        reports={quarterlyReports}
+        onOpenReport={(report) => setOpenReport(report)}
       />
 
       {detailsRow !== null && (
@@ -1647,6 +1712,19 @@ export function HomePage() {
       {savingsPanelOpen && (
         <Suspense fallback={null}>
           <SavingsPanel open onClose={() => setSavingsPanelOpen(false)} />
+        </Suspense>
+      )}
+
+      {openReport && (
+        <Suspense fallback={null}>
+          <QuarterlyReportPanel
+            report={openReport}
+            onClose={() => {
+              const reportId = openReport.id
+              setOpenReport(null)
+              void markQuarterlyReportSeen(reportId)
+            }}
+          />
         </Suspense>
       )}
 

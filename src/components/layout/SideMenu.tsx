@@ -13,7 +13,8 @@ import { ExportService } from '@/services/ExportService'
 import { PeriodService } from '@/services/PeriodService'
 import { SummaryCalculator } from '@/services/SummaryCalculator'
 import { VisibilityProjector } from '@/services/VisibilityProjector'
-import type { Expense, Income, Period } from '@/types/models'
+import type { Expense, Income, Period, QuarterlyReport } from '@/types/models'
+import { quarterLabel } from '@/services/QuarterCalendar'
 import {
   formatAmountFromNumber,
   isValidExchangeRate,
@@ -50,6 +51,8 @@ interface SideMenuProps {
   onOpenSavings?: () => void
   onToggleTripsModule?: () => void
   onOpenTripHistory?: () => void
+  reports?: QuarterlyReport[]
+  onOpenReport?: (report: QuarterlyReport) => void
 }
 
 type SettingField = 'usdWhite' | 'usdCash' | 'monthlyLimit' | null
@@ -75,6 +78,8 @@ export function SideMenu({
   onToggleTripsModule,
   onOpenTripHistory,
   onOpenSavings,
+  reports = [],
+  onOpenReport,
 }: SideMenuProps) {
   const { logout, user } = useAuthContext()
   const [mpOpen, setMpOpen] = useState(false)
@@ -287,6 +292,25 @@ export function SideMenu({
                   onOpenTripHistory()
                 }}
               />
+            )}
+          </Section>
+
+          <Section title="Reportes">
+            {reports.length === 0 ? (
+              <p className="px-4 py-3 text-sm text-[var(--muted)]">
+                Todavía no hay reportes trimestrales.
+              </p>
+            ) : (
+              reports.map((report) => (
+                <MenuButton
+                  key={report.id}
+                  label={`${quarterLabel(report.year, report.quarter)}${report.seenAt ? '' : ' · Nuevo'}`}
+                  onClick={() => {
+                    onClose()
+                    onOpenReport?.(report)
+                  }}
+                />
+              ))
             )}
           </Section>
 

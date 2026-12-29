@@ -1,6 +1,7 @@
 import {
   AccountType,
   Category,
+  AiProvider,
   Currency,
   MonthMode,
   SummaryDisplayMode,
@@ -159,4 +160,7 @@ export const DEFAULT_SETTINGS = {
   onboardingCompleted: false,
   savingsLocations: [] as string[],
   savingsBalances: {} as Record<string, number>,
+  quarterlyReportDay: 10,
+  quarterlyReportMonths: [4, 7, 10, 1] as [number, number, number, number],
+  aiProvider: AiProvider.GEMINI,
 } as const

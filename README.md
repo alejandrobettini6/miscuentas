@@ -209,3 +209,18 @@ En **Configuración → Mercado Pago**, pegá el Access Token de prueba de la cu
 Este modo permite probar pagos a los QR de la cuenta vendedora conectada. No representa el historial completo de compras de la cuenta compradora ni detecta pagos que esa compradora hizo en otros comercios. La integración OAuth de comprador queda aparte y requiere credenciales OAuth sandbox que Mercado Pago exponga para la aplicación.
 
 ---
+
+## Reportes trimestrales
+
+Al cumplirse la fecha configurada (por defecto el día 10 de abril, julio, octubre y enero) la app arma un reporte del trimestre calendario cerrado. Si hay una API key de Gemini u OpenAI, el análisis lo hace ese proveedor; si no, usa reglas locales.
+
+En modo Supabase, ejecutá `supabase/migration_quarterly_reports.sql` y desplegá:
+
+```bash
+supabase functions deploy ai-credentials
+supabase functions deploy quarterly-report-ai
+```
+
+La API key se guarda cifrada. Podés reutilizar `MP_TOKEN_ENCRYPTION_KEY` o definir `AI_TOKEN_ENCRYPTION_KEY`.
+
+---

@@ -24,6 +24,7 @@ import { LimitConversionModal } from '@/components/settings/LimitConversionModal
 import toast from 'react-hot-toast'
 import { getErrorMessage } from '@/utils/errors'
 import { MercadoPagoConnectionCard } from '@/components/settings/MercadoPagoConnectionCard'
+import { QuarterlyReportSettingsCard } from '@/components/settings/QuarterlyReportSettingsCard'
 
 interface SettingsPanelProps {
   open: boolean
@@ -374,6 +375,8 @@ function SettingsPanelContent({
           </section>
 
           <MercadoPagoConnectionCard />
+
+          <QuarterlyReportSettingsCard />
 
           <section>
             <Tooltip text="Blanco y Negro son cuentas separadas. Si deshabilitás una, deja de mostrarse en el dashboard y reportes, sin borrar movimientos.">
