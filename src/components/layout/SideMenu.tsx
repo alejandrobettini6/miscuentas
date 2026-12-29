@@ -42,6 +42,8 @@ interface SideMenuProps {
   onOpenOnboarding: () => void
   onOpenImport: () => void
   onOpenCardStatementImport: () => void
+  onOpenMercadoPagoReview?: () => void
+  mercadoPagoPendingCount?: number
   onOpenSavings?: () => void
   onToggleTripsModule?: () => void
   onOpenTripHistory?: () => void
@@ -63,6 +65,8 @@ export function SideMenu({
   onOpenOnboarding,
   onOpenImport,
   onOpenCardStatementImport,
+  onOpenMercadoPagoReview,
+  mercadoPagoPendingCount = 0,
   onToggleTripsModule,
   onOpenTripHistory,
   onOpenSavings,
@@ -287,6 +291,15 @@ export function SideMenu({
           </Section>
 
           <Section title="Datos">
+            {onOpenMercadoPagoReview && (
+              <MenuButton
+                label={`Pendientes de Mercado Pago${mercadoPagoPendingCount ? ` (${mercadoPagoPendingCount})` : ''}`}
+                onClick={() => {
+                  onClose()
+                  onOpenMercadoPagoReview()
+                }}
+              />
+            )}
             <MenuButton label="Exportar CSV" onClick={exportCsv} />
             <MenuButton label="Exportar movimientos" onClick={exportLogs} />
             <MenuButton label="Exportar JSON" onClick={exportJson} />

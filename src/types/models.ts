@@ -162,6 +162,8 @@ export interface UpdateIncomeInput {
 }
 
 export interface CreateExpenseInput {
+  /** Optional stable ID used by idempotent imports. */
+  id?: string
   periodId: string
   accountType: AccountType
   category: Category
