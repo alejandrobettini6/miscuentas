@@ -174,6 +174,8 @@ Si el QR se paga con tarjeta de crédito, el pendiente conserva el canal QR y ma
 
 Si ya aplicaste `supabase/migration_mercadopago.sql`, ejecutá también `supabase/migration_mercadopago_installments.sql` y volvé a desplegar `mercadopago-sync`.
 
+Para revisar qué manda Mercado Pago en pagos de prueba, ejecutá `supabase/migration_mp_test_payloads.sql` y volvé a desplegar `mp-sync` y `mercadopago-sync`. Esa tabla solo guarda el JSON sanitizado cuando el pago o la cuenta es de prueba. No aplica a cobros reales de producción.
+
 ### Preparar Supabase
 
 1. Configurá `VITE_DATA_MODE=supabase` en el entorno de la app y asegurate de que Supabase Auth esté habilitado.

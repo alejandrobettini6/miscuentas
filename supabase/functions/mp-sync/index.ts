@@ -1,5 +1,12 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.50.0'
-import { fetchMercadoPagoNotices } from '../../../src/services/mercadopago/fetchNotices.ts'
+import {
+  fetchMercadoPagoAccount,
+  fetchMercadoPagoPaymentById,
+  fetchMercadoPagoPayments,
+} from '../../../src/services/mercadopago/fetchNotices.ts'
+import { noticeFromTestPayment } from '../../../src/services/mercadopago/fromPayment.ts'
+import { isTestMercadoPagoPayment } from '../../../src/services/mercadopago/testPayload.ts'
+import { saveTestPaymentPayload } from '../_shared/mpTestPayloads.ts'
 
 const cors = {
   'access-control-allow-origin': '*',
@@ -49,7 +56,28 @@ Deno.serve(async (request) => {
   }
 
   try {
-    const notices = await fetchMercadoPagoNotices(token)
+    const [payments, account] = await Promise.all([
+      fetchMercadoPagoPayments(token),
+      fetchMercadoPagoAccount(token),
+    ])
+    const notices = []
+    const payloadContext = { account, accessToken: token }
+    for (const payment of payments) {
+      const notice = noticeFromTestPayment(payment)
+      if (!notice) continue
+      notices.push(notice)
+      let stored = payment as unknown as Record<string, unknown>
+      if (isTestMercadoPagoPayment(stored, payloadContext) && payment.id != null) {
+        const full = await fetchMercadoPagoPaymentById(token, String(payment.id))
+        if (full) stored = { ...full, ...stored }
+      }
+      await saveTestPaymentPayload(admin, {
+        userId: data.user.id,
+        source: 'mp-sync',
+        payment: stored,
+        context: payloadContext,
+      })
+    }
     return json(200, { notices })
   } catch {
     return json(502, { error: 'No se pudo consultar Mercado Pago.' })

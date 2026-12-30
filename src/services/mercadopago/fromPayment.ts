@@ -23,6 +23,17 @@ export interface MercadoPagoTestPayment {
   installments?: number | null
   operation_type?: string | null
   statement_descriptor?: string | null
+  live_mode?: boolean | null
+  payer?: {
+    id?: string | number | null
+    email?: string | null
+    nickname?: string | null
+  } | null
+  collector?: {
+    id?: string | number | null
+    email?: string | null
+    nickname?: string | null
+  } | null
   transaction_details?: {
     installment_amount?: number | null
     total_paid_amount?: number | null

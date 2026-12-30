@@ -6,6 +6,7 @@ import {
   mercadoPagoRequest,
   optionsResponse,
 } from '../_shared/mercadopago.ts'
+import { saveTestPaymentPayload } from '../_shared/mpTestPayloads.ts'
 import {
   installmentAmountForPayment,
   installmentCount,
@@ -13,6 +14,10 @@ import {
   isPosPayment,
   isQrPayment,
 } from '../../../src/services/mercadopago/cardPayment.ts'
+import {
+  isTestMercadoPagoPayment,
+  type MercadoPagoAccountProfile,
+} from '../../../src/services/mercadopago/testPayload.ts'
 
 interface MpPayment {
   id?: string | number
@@ -21,7 +26,9 @@ interface MpPayment {
   payment_type_id?: string
   payment_method_id?: string
   installments?: number
-  payer?: { id?: string | number }
+  live_mode?: boolean
+  payer?: { id?: string | number; email?: string; nickname?: string }
+  collector?: { id?: string | number; email?: string; nickname?: string }
   currency_id?: string
   transaction_amount?: number
   description?: string
@@ -99,6 +106,19 @@ Deno.serve(async (request) => {
     // Without this setting, OAuth-connected buyer accounts use their own ID.
     const configuredBuyerId = Deno.env.get('MP_TEST_BUYER_ID')?.trim() ?? ''
     const testBuyerMode = configuredBuyerId.length > 0
+    const oauthTestToken = Deno.env.get('MP_OAUTH_TEST_TOKEN') === 'true'
+    let account: MercadoPagoAccountProfile | null = null
+    try {
+      account = await mercadoPagoRequest('/users/me', token) as MercadoPagoAccountProfile
+    } catch {
+      account = null
+    }
+    const payloadContext = {
+      account,
+      accessToken: token,
+      testBuyerMode,
+      oauthTestToken,
+    }
     const payerAccountId = (configuredBuyerId || connection.account_id).trim()
     if (!/^\d{1,30}$/.test(payerAccountId)) {
       throw new Error('El ID de cuenta compradora configurado no es válido')
@@ -191,6 +211,21 @@ Deno.serve(async (request) => {
         }
         if (error) throw new Error('No se pudieron guardar pagos pendientes')
         if (inserted && inserted.length > 0) total += 1
+        let stored = payment as unknown as Record<string, unknown>
+        if (isTestMercadoPagoPayment(stored, payloadContext)) {
+          try {
+            const full = await mercadoPagoRequest(`/v1/payments/${id}`, token)
+            stored = { ...stored, ...full }
+          } catch {
+            // El JSON de la búsqueda alcanza si el detalle no responde.
+          }
+        }
+        await saveTestPaymentPayload(admin, {
+          userId: user.id,
+          source: 'mercadopago-sync',
+          payment: stored,
+          context: payloadContext,
+        })
       }
 
       if (payments.length < limit) break
