@@ -192,6 +192,9 @@ export function HomePage() {
     AccountType.WHITE,
     AccountType.CASH,
   ]
+  const orderedEnabledAccounts = [AccountType.WHITE, AccountType.CASH].filter(
+    (account) => enabledAccounts.includes(account),
+  )
   const enabledCurrencies = settings?.enabledCurrencies ?? [
     Currency.USD,
     Currency.ARS,
@@ -698,6 +701,24 @@ export function HomePage() {
       setAmountMode({ type: 'create', row })
     },
     [isReadOnly, isTotalsView],
+  )
+
+  const handleRegisterCombinedRow = useCallback(
+    (row: CombinedCategoryRow) => {
+      if (isReadOnly) return
+      setAmountMode({
+        type: 'create',
+        row: {
+          category: row.category,
+          description: row.description,
+          label: row.label,
+          totalUsd: row.totalCombined,
+          lastExpense: null,
+          isOtrosGrande: row.isOtrosGrande,
+        },
+      })
+    },
+    [isReadOnly],
   )
 
   const handleEditRow = useCallback(
@@ -1317,8 +1338,8 @@ export function HomePage() {
       {isTotalsView && (
         <p className="mt-3 rounded-xl bg-[var(--surface-2)] px-3 py-2 text-sm text-[var(--muted)]">
           <span className="font-medium text-[var(--text)]">Totales por categoría.</span>{' '}
-          La suma incluye Blanco y Negro. Para cargar gastos o ver movimientos, elegí la pestaña
-          Blanco o Negro.
+          La suma incluye Blanco y Negro. Al registrar un gasto, elegí si va a Blanco o Negro.
+          Para ver o editar movimientos, usá esas pestañas.
         </p>
       )}
 
@@ -1337,14 +1358,25 @@ export function HomePage() {
                 : 'Sin categorías'}
             </p>
           ) : (
-            (isSearching ? filteredCombinedRows : combinedRows).map((row) => (
-              <TotalsCategoryRow
-                key={combinedRowKey(row)}
-                row={row}
-                accountingCurrency={accountingCurrency}
-                amountsHidden={amountsHidden}
-              />
-            ))
+            <>
+              {(isSearching ? filteredCombinedRows : combinedRows).map((row) => (
+                <TotalsCategoryRow
+                  key={combinedRowKey(row)}
+                  row={row}
+                  accountingCurrency={accountingCurrency}
+                  amountsHidden={amountsHidden}
+                  disabled={mutationsLocked}
+                  readOnly={isReadOnly}
+                  onRegister={handleRegisterCombinedRow}
+                />
+              ))}
+              {!isReadOnly && !isSearching && (
+                <AddCategoryRow
+                  disabled={mutationsLocked || isReadOnly}
+                  onAdd={handleAddCategory}
+                />
+              )}
+            </>
           )
         ) : isSearching ? (
           searchResults.length === 0 ? (
@@ -1439,6 +1471,9 @@ export function HomePage() {
         accountingCurrency={accountingCurrency}
         exchangeRates={rates}
         activeAccountType={activeAccountType}
+        showAccountToggle={isTotalsView && amountMode?.type === 'create'}
+        enabledAccounts={orderedEnabledAccounts}
+        initialAccountType={orderedEnabledAccounts[0] ?? AccountType.WHITE}
         allowCustomExchangeRate={settings ? needsExchangeRates(settings) : false}
         initialCustomExchangeRate={
           amountMode?.type === 'edit' && amountMode.expense.customExchangeRate != null

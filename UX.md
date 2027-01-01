@@ -193,9 +193,9 @@ Nunca utilizar otros colores.
 
 Dos tabs (tres si Blanco y Negro están activos).
 
+Totales (solo con Blanco y Negro)
 Blanco
-Barrani
-Totales (solo lectura; solo con Blanco y Negro)
+Negro
 Siempre visibles.
 Nunca scroll horizontal.
 Al cambiar:
@@ -204,13 +204,15 @@ Simplemente actualizar categorías.
 
 ## Totales
 
-Tercer tab cuando el usuario usa Blanco y Negro.
+Primer tab cuando el usuario usa Blanco y Negro.
 
 Lista de categorías igual que en las otras pestañas, pero cada fila muestra el monto principal como suma de ambas cuentas y una línea gris: «Blanco … · Negro …».
 
-Sin botones de acción en la fila. Texto fijo arriba de la lista:
+Se puede registrar un gasto desde la fila, igual que en Blanco o Negro. El modal pide dónde registrar con una elección visible (Blanco o Negro), no un dropdown. El resto del alta (monto, categoría, detalle y moneda) es el mismo.
 
-«Totales por categoría. La suma incluye Blanco y Negro. Para cargar gastos o ver movimientos, elegí la pestaña Blanco o Negro.»
+No hay detalle, edición ni borrado de movimientos en esta pestaña. Texto fijo arriba de la lista:
+
+«Totales por categoría. La suma incluye Blanco y Negro. Al registrar un gasto, elegí si va a Blanco o Negro. Para ver o editar movimientos, usá esas pestañas.»
 
 Búsqueda: solo por nombre de categoría (no por movimientos individuales).
 
