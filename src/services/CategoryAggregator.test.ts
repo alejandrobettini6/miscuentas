@@ -250,12 +250,14 @@ describe('CategoryAggregator', () => {
           category: Category.SUPER,
           originalAmount: 100,
           usdAmount: 100,
+          createdAt: '2026-01-01T10:00:00.000Z',
         }),
         expense({
           accountType: AccountType.CASH,
           category: Category.SUPER,
           originalAmount: 40,
           usdAmount: 40,
+          createdAt: '2026-01-01T11:00:00.000Z',
         }),
         expense({
           accountType: AccountType.CASH,
@@ -269,6 +271,8 @@ describe('CategoryAggregator', () => {
       expect(superRow?.totalWhite).toBe(100)
       expect(superRow?.totalCash).toBe(40)
       expect(superRow?.totalCombined).toBe(140)
+      expect(superRow?.lastExpense?.accountType).toBe(AccountType.CASH)
+      expect(superRow?.lastExpense?.originalAmount).toBe(40)
 
       const summary = SummaryCalculator.calculate(expenses, 0)
       const sumCombined = rows.reduce((acc, r) => acc + r.totalCombined, 0)

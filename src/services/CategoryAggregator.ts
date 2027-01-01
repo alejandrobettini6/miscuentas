@@ -115,6 +115,9 @@ export class CategoryAggregator {
         rates,
         customCategories,
       )
+      const lastExpense = latest(
+        expenses.filter((expense) => matchesRow(expense, row, customCategories)),
+      )
       byKey.set(key, {
         category: row.category,
         description: row.description,
@@ -123,6 +126,7 @@ export class CategoryAggregator {
         totalWhite,
         totalCash,
         totalCombined: round(totalWhite + totalCash),
+        lastExpense,
       })
     }
 

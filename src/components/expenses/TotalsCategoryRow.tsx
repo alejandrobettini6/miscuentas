@@ -1,9 +1,10 @@
 import { memo } from 'react'
-import { Plus } from 'lucide-react'
+import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { ACCOUNT_LABELS } from '@/constants/categories'
 import { AccountType, Currency } from '@/types/enums'
 import type { CombinedCategoryRow } from '@/types/models'
-import { formatMoneyLabel } from '@/utils/formatters'
+import { accountingAmount, type ExchangeRates } from '@/services/AccountingCurrency'
+import { formatLastMovementDelta, formatMoneyLabel } from '@/utils/formatters'
 import { CategoryRowLabel } from '@/components/expenses/CategoryRowLabel'
 
 const HIDDEN_PLACEHOLDER = '••••••'
@@ -11,24 +12,47 @@ const HIDDEN_PLACEHOLDER = '••••••'
 interface TotalsCategoryRowProps {
   row: CombinedCategoryRow
   accountingCurrency?: Currency
+  rates?: ExchangeRates
   amountsHidden?: boolean
   disabled?: boolean
-  /** Mes cerrado: no se puede registrar. */
+  /** Mes cerrado: no se puede registrar, editar ni borrar. */
   readOnly?: boolean
+  /** Categoría personalizada sin movimientos: el trash la elimina. */
+  canRemoveCategory?: boolean
+  /** El último movimiento proviene de un viaje fusionado y no se puede editar/borrar. */
+  lastExpenseLocked?: boolean
   onRegister?: (row: CombinedCategoryRow) => void
+  onEdit?: (row: CombinedCategoryRow) => void
+  onDelete?: (row: CombinedCategoryRow) => void
+  onRemoveCategory?: (row: CombinedCategoryRow) => void
 }
 
 function TotalsCategoryRowComponent({
   row,
   accountingCurrency = Currency.USD,
+  rates = { usdWhite: 1, usdCash: 1 },
   amountsHidden = false,
   disabled,
   readOnly = false,
+  canRemoveCategory = false,
+  lastExpenseLocked = false,
   onRegister,
+  onEdit,
+  onDelete,
+  onRemoveCategory,
 }: TotalsCategoryRowProps) {
   const money = (amount: number) =>
     amountsHidden ? HIDDEN_PLACEHOLDER : formatMoneyLabel(amount, accountingCurrency)
   const canRegister = Boolean(onRegister) && !readOnly
+  const hasLast = Boolean(row.lastExpense)
+  const trashRemovesCategory = canRemoveCategory && !hasLast
+  const itemLocked = lastExpenseLocked && hasLast
+  const lastAmount = row.lastExpense
+    ? accountingAmount(row.lastExpense, accountingCurrency, rates)
+    : 0
+  const lastAccountLabel = row.lastExpense
+    ? ACCOUNT_LABELS[row.lastExpense.accountType]
+    : null
 
   return (
     <div
@@ -54,6 +78,13 @@ function TotalsCategoryRowComponent({
           {' · '}
           {ACCOUNT_LABELS[AccountType.CASH]} {money(row.totalCash)}
         </p>
+        {row.lastExpense && lastAccountLabel && (
+          <p className="mt-1 text-sm text-[var(--muted)]">
+            {amountsHidden
+              ? lastAccountLabel
+              : `${formatLastMovementDelta(lastAmount, accountingCurrency)} · ${lastAccountLabel}`}
+          </p>
+        )}
       </button>
 
       {canRegister && (
@@ -67,6 +98,44 @@ function TotalsCategoryRowComponent({
           <Plus size={18} />
         </button>
       )}
+
+      <button
+        type="button"
+        className="flex min-h-9 min-w-9 items-center justify-center rounded-xl text-[var(--blue)] disabled:opacity-30"
+        aria-label={
+          lastAccountLabel
+            ? `Editar último movimiento de ${row.label} en ${lastAccountLabel}`
+            : `Editar último movimiento de ${row.label}`
+        }
+        disabled={disabled || readOnly || !hasLast || itemLocked}
+        onClick={() => onEdit?.(row)}
+      >
+        <Pencil size={18} />
+      </button>
+
+      <button
+        type="button"
+        className="flex min-h-9 min-w-9 items-center justify-center rounded-xl text-[var(--red)] disabled:opacity-30"
+        aria-label={
+          trashRemovesCategory
+            ? `Eliminar categoría ${row.label}`
+            : lastAccountLabel
+              ? `Eliminar último movimiento de ${row.label} en ${lastAccountLabel}`
+              : `Eliminar último movimiento de ${row.label}`
+        }
+        disabled={
+          disabled || readOnly || (!hasLast && !trashRemovesCategory) || itemLocked
+        }
+        onClick={() => {
+          if (trashRemovesCategory) {
+            onRemoveCategory?.(row)
+            return
+          }
+          onDelete?.(row)
+        }}
+      >
+        <Trash2 size={18} />
+      </button>
     </div>
   )
 }

@@ -98,12 +98,17 @@ export class ExpenseService {
       throw new Error('La moneda no está habilitada')
     }
 
+    const accountType = input.accountType ?? expense.accountType
+    if (!settings.enabledAccounts.includes(accountType)) {
+      throw new Error('La cuenta no está habilitada')
+    }
+
     const customExchangeRate =
       input.customExchangeRate !== undefined
         ? normalizeCustomExchangeRate(input.customExchangeRate)
         : expense.customExchangeRate
     const { exchangeRate, accountingAmount: usdAmountRaw } = this.resolveAmounts(
-      expense.accountType,
+      accountType,
       input.originalCurrency,
       input.originalAmount,
       settings,
@@ -119,6 +124,7 @@ export class ExpenseService {
 
     return {
       ...expense,
+      accountType,
       description: expense.description,
       originalCurrency: input.originalCurrency,
       originalAmount,

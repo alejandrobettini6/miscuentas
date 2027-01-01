@@ -109,6 +109,8 @@ export interface CombinedCategoryRow {
   totalCombined: number
   totalWhite: number
   totalCash: number
+  /** Último movimiento de la categoría en Blanco o Negro. */
+  lastExpense: Expense | null
 }
 
 export interface MonthlySummary {
@@ -186,6 +188,8 @@ export interface UpdateExpenseInput {
   originalCurrency: Currency
   originalAmount: number
   customExchangeRate?: number | null
+  /** Si viene, mueve el gasto a esa cuenta y recalcula la cotización. */
+  accountType?: AccountType
 }
 
 export interface UpdateSettingsInput {

@@ -25,6 +25,7 @@ interface AmountSheetProps {
   showAccountToggle?: boolean
   enabledAccounts?: AccountType[]
   initialAccountType?: AccountType
+  accountToggleLabel?: string
   showIncomeDetail?: boolean
   initialDetail?: string
   accountingCurrency?: Currency
@@ -55,6 +56,7 @@ export function AmountSheet({
   showAccountToggle = false,
   enabledAccounts = [AccountType.WHITE, AccountType.CASH],
   initialAccountType = AccountType.WHITE,
+  accountToggleLabel = 'Dónde registrar',
   showIncomeDetail = false,
   initialDetail = '',
   accountingCurrency,
@@ -250,7 +252,7 @@ export function AmountSheet({
         {showAccountSelector ? (
           <div className="mb-4">
             <p className="mb-2 text-sm font-medium text-[var(--text)]">
-              Dónde registrar
+              {accountToggleLabel}
             </p>
             <div
               className="grid gap-1 rounded-xl bg-[var(--fill)] p-1"
@@ -258,7 +260,7 @@ export function AmountSheet({
                 gridTemplateColumns: `repeat(${enabledAccounts.length}, minmax(0, 1fr))`,
               }}
               role="group"
-              aria-label="Dónde registrar"
+              aria-label={accountToggleLabel}
             >
               {enabledAccounts.map((item) => (
                 <button
