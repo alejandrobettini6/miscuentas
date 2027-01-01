@@ -74,6 +74,9 @@ export function buildRulesAnalysis(
 
   if (total > 0) {
     patrones.push(
+      `En promedio gastaste ${money(view.avgMonthlySpent)} por mes: ${money(view.avgMonthlyFixed)} fijos y ${money(view.avgMonthlyVariable)} variables.`,
+    )
+    patrones.push(
       `${pct(view.totalFixed)}% son gastos fijos y ${pct(view.totalVariable)}% variables.`,
     )
     patrones.push(

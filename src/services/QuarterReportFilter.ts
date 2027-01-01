@@ -30,6 +30,9 @@ export interface QuarterlyReportView {
   totalCash: number
   totalFixed: number
   totalVariable: number
+  avgMonthlySpent: number
+  avgMonthlyFixed: number
+  avgMonthlyVariable: number
 }
 
 export const DEFAULT_REPORT_FILTERS: QuarterlyReportFilters = {
@@ -45,10 +48,7 @@ export function filterQuarterReport(
   const displayCurrency =
     filters.currency === 'all' ? payload.accountingCurrency : filters.currency
 
-  const movements = payload.movements.filter((movement) => {
-    if (filters.period !== 'all' && movement.yearMonth !== filters.period) {
-      return false
-    }
+  const matchesAccountAndCurrency = (movement: QuarterlyReportMovement) => {
     if (filters.account !== 'all' && movement.accountType !== filters.account) {
       return false
     }
@@ -59,6 +59,13 @@ export function filterQuarterReport(
       return false
     }
     return true
+  }
+
+  const movements = payload.movements.filter((movement) => {
+    if (filters.period !== 'all' && movement.yearMonth !== filters.period) {
+      return false
+    }
+    return matchesAccountAndCurrency(movement)
   })
 
   const expenses = movements.filter((movement) => movement.kind === 'expense')
@@ -122,22 +129,47 @@ export function filterQuarterReport(
     const source = payload.months.find((month) => month.yearMonth === yearMonth)
     const monthExpenses = expenses.filter((item) => item.yearMonth === yearMonth)
     const monthIncomes = incomes.filter((item) => item.yearMonth === yearMonth)
+    const monthSpent = round(
+      monthExpenses.reduce((acc, item) => acc + amountOf(item), 0),
+    )
+    const monthFixed = round(
+      monthExpenses
+        .filter((item) => expenseIsFixed(item, payload))
+        .reduce((acc, item) => acc + amountOf(item), 0),
+    )
     return {
       yearMonth,
       label: source?.label ?? yearMonth,
-      totalSpent: round(
-        monthExpenses.reduce((acc, item) => acc + amountOf(item), 0),
-      ),
+      totalSpent: monthSpent,
       totalIncome: round(
         monthIncomes.reduce((acc, item) => acc + amountOf(item), 0),
       ),
+      totalFixed: monthFixed,
+      totalVariable: round(monthSpent - monthFixed),
     }
   })
 
-  const unfilteredFixedShare =
-    payload.totalSpent > 0 ? payload.totalFixed / payload.totalSpent : 0
-  const totalFixed = round(totalSpent * unfilteredFixedShare)
+  const totalFixed = round(
+    expenses
+      .filter((item) => expenseIsFixed(item, payload))
+      .reduce((acc, item) => acc + amountOf(item), 0),
+  )
   const totalVariable = round(totalSpent - totalFixed)
+
+  const quarterExpenses = payload.movements.filter(
+    (movement) =>
+      movement.kind === 'expense' && matchesAccountAndCurrency(movement),
+  )
+  const monthCount = Math.max(payload.months.length, 1)
+  const quarterSpent = round(
+    quarterExpenses.reduce((acc, item) => acc + amountOf(item), 0),
+  )
+  const quarterFixed = round(
+    quarterExpenses
+      .filter((item) => expenseIsFixed(item, payload))
+      .reduce((acc, item) => acc + amountOf(item), 0),
+  )
+  const quarterVariable = round(quarterSpent - quarterFixed)
 
   return {
     accountingCurrency: payload.accountingCurrency,
@@ -153,7 +185,22 @@ export function filterQuarterReport(
     totalCash,
     totalFixed,
     totalVariable,
+    avgMonthlySpent: round(quarterSpent / monthCount),
+    avgMonthlyFixed: round(quarterFixed / monthCount),
+    avgMonthlyVariable: round(quarterVariable / monthCount),
   }
+}
+
+export function expenseIsFixed(
+  expense: QuarterlyReportMovement,
+  payload: QuarterlyReportPayload,
+): boolean {
+  if (typeof expense.isFixed === 'boolean') return expense.isFixed
+  const source = payload.categories.find(
+    (row) => row.label === expense.categoryLabel,
+  )
+  if (!source) return false
+  return source.category !== Category.OTHER
 }
 
 function round(value: number): number {

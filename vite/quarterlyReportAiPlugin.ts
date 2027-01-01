@@ -92,7 +92,7 @@ Tono directo, en español rioplatense. 2 a 4 patrones y 2 a 3 acciones concretas
 No inventes montos que no estén en los datos.`
 
 function buildPrompt(payload: unknown): string {
-  return `Analizá este resumen trimestral y respondé: ¿en qué se gastó más?, ¿qué patrones hay?, ¿qué hacer para reducir gastos?\n${JSON.stringify(payload)}`
+  return `Analizá este resumen trimestral y respondé: ¿en qué se gastó más?, ¿qué patrones hay?, ¿qué hacer para reducir gastos? Mirá el gasto promedio mensual y compará el promedio de fijos con el de variables: si los variables suben mucho, puede haber un gasto extra (viaje, vacaciones, arreglo de la casa o cirugía).\n${JSON.stringify(payload)}`
 }
 
 function parseAnalysis(raw: string | undefined, provider: 'gemini' | 'openai') {
