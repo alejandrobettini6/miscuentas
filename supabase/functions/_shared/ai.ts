@@ -74,7 +74,7 @@ export async function analyzeWithProvider(
   apiKey: string,
   payload: unknown,
 ): Promise<Record<string, unknown>> {
-  const prompt = `Analizá este resumen trimestral y respondé: ¿en qué se gastó más?, ¿qué patrones hay?, ¿qué hacer para reducir gastos?\n${JSON.stringify(payload)}`
+  const prompt = `Analizá este resumen trimestral y respondé: ¿en qué se gastó más?, ¿qué patrones hay?, ¿qué hacer para reducir gastos? Mirá el gasto promedio mensual y compará el promedio de fijos con el de variables: si los variables suben mucho, puede haber un gasto extra (viaje, vacaciones, arreglo de la casa o cirugía).\n${JSON.stringify(payload)}`
 
   if (provider === 'openai') {
     const response = await fetch('https://api.openai.com/v1/chat/completions', {

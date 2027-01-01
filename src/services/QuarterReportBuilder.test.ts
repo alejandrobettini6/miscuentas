@@ -86,6 +86,80 @@ describe('QuarterReportBuilder', () => {
     expect(payload.months[1]?.totalIncome).toBe(500)
     expect(payload.categories[0]?.label).toBe('Super')
     expect(payload.movements).toHaveLength(3)
+    expect(payload.totalFixed).toBe(140)
+    expect(payload.totalVariable).toBe(0)
+    expect(payload.months[0]?.totalFixed).toBe(100)
+    expect(payload.months[2]?.totalFixed).toBe(40)
+    expect(payload.months[2]?.totalVariable).toBe(0)
+    expect(payload.movements.find((item) => item.id === 'e1')?.isFixed).toBe(true)
+    expect(payload.movements.find((item) => item.id === 'e2')?.isFixed).toBe(true)
+  })
+
+  it('separa fijos y variables y promedia los 3 meses', () => {
+    const payload = buildQuarterReportPayload(
+      {
+        periods,
+        settings,
+        expenses: [
+          testExpense({
+            id: 'f1',
+            periodId: 'p-jul',
+            category: Category.SUPER,
+            usdAmount: 300,
+            originalAmount: 300,
+          }),
+          testExpense({
+            id: 'v1',
+            periodId: 'p-jul',
+            category: Category.OTHER,
+            description: 'Cena',
+            usdAmount: 50,
+            originalAmount: 50,
+          }),
+          testExpense({
+            id: 'f2',
+            periodId: 'p-aug',
+            category: Category.SERVICIOS,
+            usdAmount: 300,
+            originalAmount: 300,
+          }),
+          testExpense({
+            id: 'v2',
+            periodId: 'p-aug',
+            category: Category.OTHER,
+            description: 'Viaje',
+            usdAmount: 900,
+            originalAmount: 900,
+          }),
+          testExpense({
+            id: 'f3',
+            periodId: 'p-sep',
+            category: Category.AUTO,
+            usdAmount: 300,
+            originalAmount: 300,
+          }),
+          testExpense({
+            id: 'v3',
+            periodId: 'p-sep',
+            category: Category.OTHER,
+            description: 'Cena',
+            usdAmount: 50,
+            originalAmount: 50,
+          }),
+        ],
+        incomes: [],
+      },
+      2026,
+      3,
+    )
+
+    expect(payload.totalSpent).toBe(1900)
+    expect(payload.totalFixed).toBe(900)
+    expect(payload.totalVariable).toBe(1000)
+    expect(payload.months.map((month) => month.totalFixed)).toEqual([300, 300, 300])
+    expect(payload.months.map((month) => month.totalVariable)).toEqual([
+      50, 900, 50,
+    ])
   })
 
   it('omite cuentas deshabilitadas y detecta trimestre vacío', () => {

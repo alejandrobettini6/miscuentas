@@ -115,8 +115,8 @@ const payload: QuarterlyReportPayload = {
   totalIncome: 1200,
   totalWhite: 240,
   totalCash: 90,
-  totalFixed: 240,
-  totalVariable: 90,
+  totalFixed: 330,
+  totalVariable: 0,
   incomeWhite: 1200,
   incomeCash: 0,
 }
@@ -127,6 +127,7 @@ describe('QuarterReportAnalysis', () => {
     expect(analysis.provider).toBe('rules')
     expect(analysis.top[0]?.nombre).toBe('Super')
     expect(analysis.patrones.some((item) => /delivery/i.test(item))).toBe(true)
+    expect(analysis.patrones.some((item) => /promedio/i.test(item))).toBe(true)
     expect(analysis.acciones.length).toBeGreaterThan(0)
     expect(analysis.ahorroPosible).toMatch(/ahorrar/)
   })
@@ -153,5 +154,16 @@ describe('QuarterReportFilter', () => {
     expect(view.totalSpent).toBe(90)
     expect(view.expenses).toHaveLength(1)
     expect(view.categories[0]?.label).toBe('Delivery')
+  })
+
+  it('promedia siempre los 3 meses, aunque se filtre un mes', () => {
+    const view = filterQuarterReport(payload, {
+      period: '2026-09',
+      currency: 'all',
+      account: 'all',
+    })
+    expect(view.avgMonthlySpent).toBe(110)
+    expect(view.avgMonthlyFixed).toBe(110)
+    expect(view.avgMonthlyVariable).toBe(0)
   })
 })

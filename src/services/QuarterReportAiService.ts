@@ -7,8 +7,10 @@ import type {
 } from '@/types/models'
 import { AiCredentialsService } from './AiCredentialsService'
 import { buildRulesAnalysis, normalizeAnalysis } from './QuarterReportAnalysis'
+import { DEFAULT_REPORT_FILTERS, filterQuarterReport } from './QuarterReportFilter'
 
 export function analysisPromptPayload(payload: QuarterlyReportPayload) {
+  const view = filterQuarterReport(payload, DEFAULT_REPORT_FILTERS)
   return {
     moneda: payload.accountingCurrency,
     totalGastado: payload.totalSpent,
@@ -18,6 +20,9 @@ export function analysisPromptPayload(payload: QuarterlyReportPayload) {
     negro: payload.totalCash,
     fijos: payload.totalFixed,
     variables: payload.totalVariable,
+    promedioMensual: view.avgMonthlySpent,
+    promedioFijos: view.avgMonthlyFixed,
+    promedioVariables: view.avgMonthlyVariable,
     meses: payload.months,
     categorias: payload.categories.map((category) => ({
       nombre: category.label,

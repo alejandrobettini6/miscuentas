@@ -101,11 +101,19 @@ export function buildQuarterReportPayload(
     const monthIncomes = visibleIncomes.filter((income) =>
       monthPeriodIds.has(income.periodId),
     )
+    const monthSpent = sumExpenses(monthExpenses, accountingCurrency, rates)
+    const monthFixed = sumExpenses(
+      monthExpenses.filter((expense) => isFixedExpense(expense, settings)),
+      accountingCurrency,
+      rates,
+    )
     return {
       yearMonth,
       label: getMonthLabelFromKey(yearMonth),
-      totalSpent: sumExpenses(monthExpenses, accountingCurrency, rates),
+      totalSpent: monthSpent,
       totalIncome: sumIncomes(monthIncomes, accountingCurrency, rates),
+      totalFixed: monthFixed,
+      totalVariable: round(monthSpent - monthFixed),
     }
   })
 
@@ -124,6 +132,7 @@ export function buildQuarterReportPayload(
         originalAmount: expense.originalAmount,
         accountingAmount: accountingAmount(expense, accountingCurrency, rates),
         exchangeRate: expense.exchangeRate,
+        isFixed: isFixedExpense(expense, settings),
       }
     },
   )
@@ -163,12 +172,8 @@ export function buildQuarterReportPayload(
     accountingCurrency,
     rates,
   )
-  const fixedSet = new Set(settings.enabledFixedCategories)
   const totalFixed = sumExpenses(
-    visibleExpenses.filter(
-      (expense) =>
-        expense.category !== Category.OTHER && fixedSet.has(expense.category),
-    ),
+    visibleExpenses.filter((expense) => isFixedExpense(expense, settings)),
     accountingCurrency,
     rates,
   )
@@ -197,6 +202,16 @@ export function buildQuarterReportPayload(
       rates,
     ),
   }
+}
+
+export function isFixedExpense(
+  expense: Pick<Expense, 'category'>,
+  settings: Pick<Settings, 'enabledFixedCategories'>,
+): boolean {
+  return (
+    expense.category !== Category.OTHER &&
+    settings.enabledFixedCategories.includes(expense.category)
+  )
 }
 
 function expenseLabel(expense: Expense, customCategories: string[]): string {

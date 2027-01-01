@@ -303,6 +303,8 @@ export interface QuarterlyReportMonth {
   label: string
   totalSpent: number
   totalIncome: number
+  totalFixed?: number
+  totalVariable?: number
 }
 
 export interface QuarterlyReportCategory {
@@ -328,6 +330,8 @@ export interface QuarterlyReportMovement {
   originalAmount: number
   accountingAmount: number
   exchangeRate: number
+  /** Presente en gastos nuevos: categoría fija habilitada vs Otros. */
+  isFixed?: boolean
 }
 
 export interface QuarterlyReportPayload {

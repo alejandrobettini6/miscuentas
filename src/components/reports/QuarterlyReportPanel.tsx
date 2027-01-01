@@ -185,6 +185,31 @@ export function QuarterlyReportPanel({
           </div>
         </div>
 
+        <section className="rounded-2xl border-2 border-[var(--blue)] bg-[var(--surface)] p-4">
+          <p className="text-sm font-semibold text-[var(--muted)]">
+            Gasto promedio mensual
+          </p>
+          <p className="mt-1 text-2xl font-extrabold tabular-nums">
+            {money(view.avgMonthlySpent)}
+          </p>
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            <div>
+              <p className="text-xs text-[var(--muted)]">Fijos promedio / mes</p>
+              <p className="text-base font-semibold tabular-nums">
+                {money(view.avgMonthlyFixed)}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs text-[var(--muted)]">
+                Variables promedio / mes
+              </p>
+              <p className="text-base font-semibold tabular-nums">
+                {money(view.avgMonthlyVariable)}
+              </p>
+            </div>
+          </div>
+        </section>
+
         <section className="rounded-2xl bg-[var(--surface)] p-4">
           <h2 className="text-base font-extrabold">En qué se fue</h2>
           <div className="mt-3">
