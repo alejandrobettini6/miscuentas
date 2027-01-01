@@ -6,14 +6,15 @@ import {
   type MercadoPagoTestPayment,
   type TestPaymentNotice,
 } from './fromPayment'
+import type { MercadoPagoAccountProfile } from './testPayload'
 
 const SEARCH_URL =
   'https://api.mercadopago.com/v1/payments/search?sort=date_created&criteria=desc&limit=20'
 
 const orderItemsCache = new Map<string, MercadoPagoOrderItem[]>()
 
-/** Lee cobros de la aplicación y devuelve solo el aviso, nunca el token. */
-export async function fetchMercadoPagoNotices(token: string): Promise<TestPaymentNotice[]> {
+/** Lee cobros de la aplicación, con el JSON ya enriquecido. Nunca incluye el token. */
+export async function fetchMercadoPagoPayments(token: string): Promise<MercadoPagoTestPayment[]> {
   const response = await fetch(SEARCH_URL, {
     headers: { Authorization: `Bearer ${token}` },
   })
@@ -21,11 +22,48 @@ export async function fetchMercadoPagoNotices(token: string): Promise<TestPaymen
     throw new Error('Mercado Pago rechazó la consulta.')
   }
   const payload = (await response.json()) as { results?: MercadoPagoTestPayment[] }
-  const payments = await Promise.all(
+  return Promise.all(
     (payload.results ?? []).map(async (payment) =>
       withOrderCategory(await withCardDetails(payment, token), token),
     ),
   )
+}
+
+/** Pago completo, para conservar ítems y category_id en el JSON de prueba. */
+export async function fetchMercadoPagoPaymentById(
+  token: string,
+  paymentId: string,
+): Promise<MercadoPagoTestPayment | null> {
+  try {
+    const response = await fetch(
+      `https://api.mercadopago.com/v1/payments/${encodeURIComponent(paymentId)}`,
+      { headers: { Authorization: `Bearer ${token}` } },
+    )
+    if (!response.ok) return null
+    return (await response.json()) as MercadoPagoTestPayment
+  } catch {
+    return null
+  }
+}
+
+/** Perfil de la cuenta dueña del token, para distinguir una cuenta de prueba. */
+export async function fetchMercadoPagoAccount(
+  token: string,
+): Promise<MercadoPagoAccountProfile | null> {
+  try {
+    const response = await fetch('https://api.mercadopago.com/users/me', {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    if (!response.ok) return null
+    return (await response.json()) as MercadoPagoAccountProfile
+  } catch {
+    return null
+  }
+}
+
+/** Lee cobros de la aplicación y devuelve solo el aviso, nunca el token. */
+export async function fetchMercadoPagoNotices(token: string): Promise<TestPaymentNotice[]> {
+  const payments = await fetchMercadoPagoPayments(token)
   return payments
     .map((payment) => noticeFromTestPayment(payment))
     .filter((notice): notice is TestPaymentNotice => notice != null)
