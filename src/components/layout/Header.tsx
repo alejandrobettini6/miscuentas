@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Menu, TriangleAlert } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Menu, Mic, TriangleAlert } from 'lucide-react'
 import type { Period } from '@/types/models'
 import { PeriodStatus } from '@/types/enums'
 
@@ -12,6 +12,8 @@ interface HeaderProps {
   onRequestNextPeriod?: () => void
   advancingPeriod?: boolean
   pendingMercadoPagoCount?: number
+  onVoiceExpense?: () => void
+  voiceDisabled?: boolean
 }
 
 export function Header({
@@ -23,6 +25,8 @@ export function Header({
   onRequestNextPeriod,
   advancingPeriod = false,
   pendingMercadoPagoCount = 0,
+  onVoiceExpense,
+  voiceDisabled = false,
 }: HeaderProps) {
   const sorted = [...periods].sort((a, b) => a.yearMonth.localeCompare(b.yearMonth))
   const index = sorted.findIndex((p) => p.id === selectedPeriodId)
@@ -97,7 +101,19 @@ export function Header({
         </button>
       </div>
 
-      <div className="min-w-10" aria-hidden="true" />
+      {onVoiceExpense ? (
+        <button
+          type="button"
+          className="flex min-h-11 min-w-11 items-center justify-center rounded-xl disabled:opacity-30"
+          aria-label="Cargar gasto por voz"
+          disabled={voiceDisabled}
+          onClick={onVoiceExpense}
+        >
+          <Mic size={22} />
+        </button>
+      ) : (
+        <div className="min-w-10" aria-hidden="true" />
+      )}
     </header>
   )
 }
