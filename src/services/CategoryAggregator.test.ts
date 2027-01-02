@@ -281,6 +281,16 @@ describe('CategoryAggregator', () => {
       expect(sumCombined).toBe(summary.totalSpent)
       expect(sumWhite).toBe(summary.totalWhite)
       expect(sumCash).toBe(summary.totalCash)
+
+      const superItems = CategoryAggregator.expensesForCombinedRow(
+        expenses,
+        superRow!,
+      )
+      expect(superItems).toHaveLength(2)
+      expect(superItems.map((item) => item.accountType).sort()).toEqual([
+        AccountType.CASH,
+        AccountType.WHITE,
+      ])
     })
 
     it('ordena Otros grandes por total combinado', () => {

@@ -208,13 +208,15 @@ Primer tab cuando el usuario usa Blanco y Negro.
 
 Lista de categorías igual que en las otras pestañas, pero cada fila muestra el monto principal como suma de ambas cuentas y una línea gris: «Blanco … · Negro …».
 
-Se puede registrar, editar y eliminar desde la fila, igual que en Blanco o Negro. El alta pide dónde registrar con una elección visible (Blanco o Negro), no un dropdown. El resto del alta (monto, categoría, detalle y moneda) es el mismo.
+Se puede registrar, ver detalles, editar y eliminar desde la fila, igual que en Blanco o Negro. El alta pide dónde registrar con una elección visible (Blanco o Negro), no un dropdown. El resto del alta (monto, categoría, detalle y moneda) es el mismo.
+
+Ver detalles muestra los movimientos de Blanco y de Negro, e indica la cuenta de cada uno. En un mes vencido, ver detalles sigue disponible y editar/eliminar no.
 
 Editar y eliminar actúan sobre el último movimiento de esa categoría, que puede ser de Blanco o de Negro. La fila muestra la cuenta de ese último movimiento. El modal de edición muestra la cuenta con el mismo control visible Blanco/Negro. El diálogo de borrado nombra la cuenta.
 
-No hay detalle de movimientos en esta pestaña. Texto fijo arriba de la lista:
+Texto fijo arriba de la lista:
 
-«Totales por categoría. La suma incluye Blanco y Negro. Al registrar, editar o borrar, se indica si el movimiento es de Blanco o Negro. Para ver el detalle, usá esas pestañas.»
+«Totales por categoría. La suma incluye Blanco y Negro. El detalle muestra los movimientos de ambas cuentas e indica si cada uno es de Blanco o Negro.»
 
 Búsqueda: solo por nombre de categoría (no por movimientos individuales).
 

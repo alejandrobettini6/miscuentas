@@ -1,5 +1,5 @@
 import { memo } from 'react'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { Eye, Pencil, Plus, Trash2 } from 'lucide-react'
 import { ACCOUNT_LABELS } from '@/constants/categories'
 import { AccountType, Currency } from '@/types/enums'
 import type { CombinedCategoryRow } from '@/types/models'
@@ -15,13 +15,14 @@ interface TotalsCategoryRowProps {
   rates?: ExchangeRates
   amountsHidden?: boolean
   disabled?: boolean
-  /** Mes cerrado: no se puede registrar, editar ni borrar. */
+  /** Mes cerrado: solo Ver detalles (si hay movimientos). */
   readOnly?: boolean
   /** Categoría personalizada sin movimientos: el trash la elimina. */
   canRemoveCategory?: boolean
   /** El último movimiento proviene de un viaje fusionado y no se puede editar/borrar. */
   lastExpenseLocked?: boolean
   onRegister?: (row: CombinedCategoryRow) => void
+  onViewDetails?: (row: CombinedCategoryRow) => void
   onEdit?: (row: CombinedCategoryRow) => void
   onDelete?: (row: CombinedCategoryRow) => void
   onRemoveCategory?: (row: CombinedCategoryRow) => void
@@ -37,6 +38,7 @@ function TotalsCategoryRowComponent({
   canRemoveCategory = false,
   lastExpenseLocked = false,
   onRegister,
+  onViewDetails,
   onEdit,
   onDelete,
   onRemoveCategory,
@@ -45,6 +47,7 @@ function TotalsCategoryRowComponent({
     amountsHidden ? HIDDEN_PLACEHOLDER : formatMoneyLabel(amount, accountingCurrency)
   const canRegister = Boolean(onRegister) && !readOnly
   const hasLast = Boolean(row.lastExpense)
+  const hasMovements = row.totalCombined !== 0 || hasLast
   const trashRemovesCategory = canRemoveCategory && !hasLast
   const itemLocked = lastExpenseLocked && hasLast
   const lastAmount = row.lastExpense
@@ -98,6 +101,16 @@ function TotalsCategoryRowComponent({
           <Plus size={18} />
         </button>
       )}
+
+      <button
+        type="button"
+        className="flex min-h-9 min-w-9 items-center justify-center rounded-xl text-[var(--blue)] disabled:opacity-30"
+        aria-label={`Ver detalles de ${row.label}`}
+        disabled={disabled || !hasMovements}
+        onClick={() => onViewDetails?.(row)}
+      >
+        <Eye size={18} />
+      </button>
 
       <button
         type="button"

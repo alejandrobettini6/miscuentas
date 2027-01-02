@@ -805,12 +805,15 @@ export function HomePage() {
     [rowKey],
   )
 
-  const handleViewDetailsRow = useCallback(
-    (row: CategoryRowModel) => {
-      if (isTotalsView) return
-      setDetailsRow(row)
+  const handleViewDetailsRow = useCallback((row: CategoryRowModel) => {
+    setDetailsRow(row)
+  }, [])
+
+  const handleViewDetailsCombinedRow = useCallback(
+    (row: CombinedCategoryRow) => {
+      setDetailsRow(combinedRowAsCategoryRow(row))
     },
-    [isTotalsView],
+    [combinedRowAsCategoryRow],
   )
 
   const mergedTripForDetails = useMemo(() => {
@@ -930,13 +933,20 @@ export function HomePage() {
 
   const detailsItems = useMemo(() => {
     if (!detailsRow) return []
+    if (isTotalsView) {
+      return CategoryAggregator.expensesForCombinedRow(
+        visibleExpenses,
+        detailsRow,
+        customCategories,
+      )
+    }
     return CategoryAggregator.expensesForRow(
       visibleExpenses,
       activeAccountType,
       detailsRow,
       customCategories,
     )
-  }, [detailsRow, visibleExpenses, activeAccountType, customCategories])
+  }, [detailsRow, visibleExpenses, activeAccountType, customCategories, isTotalsView])
 
   const detailsAccountTotals = useMemo(() => {
     if (!detailsRow) return { totalWhite: 0, totalCash: 0 }
@@ -1383,8 +1393,8 @@ export function HomePage() {
       {isTotalsView && (
         <p className="mt-3 rounded-xl bg-[var(--surface-2)] px-3 py-2 text-sm text-[var(--muted)]">
           <span className="font-medium text-[var(--text)]">Totales por categoría.</span>{' '}
-          La suma incluye Blanco y Negro. Al registrar, editar o borrar, se indica si el
-          movimiento es de Blanco o Negro. Para ver el detalle, usá esas pestañas.
+          La suma incluye Blanco y Negro. El detalle muestra los movimientos de ambas
+          cuentas e indica si cada uno es de Blanco o Negro.
         </p>
       )}
 
@@ -1420,6 +1430,7 @@ export function HomePage() {
                     combinedRowAsCategoryRow(row),
                   )}
                   onRegister={handleRegisterCombinedRow}
+                  onViewDetails={handleViewDetailsCombinedRow}
                   onEdit={handleEditCombinedRow}
                   onDelete={handleDeleteCombinedRow}
                   onRemoveCategory={handleRemoveCombinedCategoryRow}
@@ -1690,6 +1701,7 @@ export function HomePage() {
             open
             row={detailsRow}
             accountType={activeAccountType}
+            combined={isTotalsView}
             items={detailsItems}
             totalWhite={
               mergedTripForDetails && tripBreakdown

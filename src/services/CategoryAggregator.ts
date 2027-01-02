@@ -170,6 +170,19 @@ export class CategoryAggregator {
       )
   }
 
+  /** Gastos de una fila de categoría en Blanco y Negro (vista Totales). */
+  static expensesForCombinedRow(
+    expenses: Expense[],
+    row: Pick<CategoryRow, 'category' | 'description' | 'isOtrosGrande'>,
+    customCategories: string[] = [],
+  ): Expense[] {
+    return expenses
+      .filter((e) => matchesRow(e, row, customCategories))
+      .sort(
+        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+      )
+  }
+
   static matchesExpenseToRow(
     expense: Expense,
     row: Pick<CategoryRow, 'category' | 'description' | 'isOtrosGrande'>,
