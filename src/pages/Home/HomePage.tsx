@@ -62,6 +62,7 @@ const QuarterlyReportPanel = lazy(() =>
 import { MonthlySummaryCard } from '@/components/summary/MonthlySummaryCard'
 import { IncomePanel } from '@/components/income/IncomePanel'
 import { MercadoPagoInboxHost } from '@/components/mercadopago/MercadoPagoInboxHost'
+import { VoiceExpenseFlow } from '@/components/expenses/VoiceExpenseFlow'
 import { AmountSheet } from '@/components/ui/AmountSheet'
 import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
@@ -145,6 +146,11 @@ import {
   normalizeCustomCategoryName,
   parseAmountInput,
 } from '@/validators/amount'
+import { isSpeechRecognitionAvailable } from '@/services/voiceExpense/browserSpeech'
+import {
+  voiceCategoryOptions,
+  type VoiceParseContext,
+} from '@/services/voiceExpense/parseVoiceExpense'
 
 type AmountMode =
   | { type: 'create'; row: CategoryRowModel }
@@ -238,6 +244,8 @@ export function HomePage() {
   const [confirmAdvancePeriod, setConfirmAdvancePeriod] = useState(false)
   const [undoDeadline, setUndoDeadline] = useState<number | null>(null)
   const [undoExpenseId, setUndoExpenseId] = useState<string | null>(null)
+  const [voiceOpen, setVoiceOpen] = useState(false)
+  const [speechAvailable, setSpeechAvailable] = useState(false)
   const [busyRowKey, setBusyRowKey] = useState<string | null>(null)
   /** Categorías personalizadas vacías agregadas explícitamente por período (sesión). */
   const [emptyCustomByPeriod, setEmptyCustomByPeriod] = useState<
@@ -1080,6 +1088,39 @@ export function HomePage() {
     }
   }
 
+  const handleVoiceConfirm = async (draft: {
+    amount: number
+    currency: Currency
+    category: Category
+    description: string | null
+    accountType: AccountType
+  }) => {
+    if (!settings || !selectedPeriod || isReadOnly) {
+      setVoiceOpen(false)
+      return
+    }
+    setVoiceOpen(false)
+    setBusyRowKey('voice')
+    try {
+      const expense = await createExpense({
+        periodId: selectedPeriod.id,
+        accountType: draft.accountType,
+        category: draft.category,
+        description: draft.description,
+        originalAmount: draft.amount,
+        originalCurrency: draft.currency,
+        customExchangeRate: null,
+      })
+      toast.success('Movimiento registrado')
+      setUndoExpenseId(expense.id)
+      setUndoDeadline(createUndoDeadline())
+    } catch (error) {
+      toast.error(getErrorMessage(error, 'Error al registrar'))
+    } finally {
+      setBusyRowKey(null)
+    }
+  }
+
   const handleDelete = async () => {
     if (!deleteTarget || isReadOnly || isTripMergedExpense(deleteTarget.id)) return
     const id = deleteTarget.id
@@ -1284,6 +1325,23 @@ export function HomePage() {
   // el usuario (accountingCurrency), no siempre USD.
   const defaultCurrency = accountingCurrency
 
+  useEffect(() => {
+    setSpeechAvailable(isSpeechRecognitionAvailable())
+  }, [])
+
+  const voiceContext: VoiceParseContext = {
+    enabledAccounts: orderedEnabledAccounts,
+    enabledCurrencies,
+    defaultCurrency,
+    categories: voiceCategoryOptions(enabledFixedCategories, customCategories),
+    tabAccount: isTotalsView ? null : activeAccountType,
+  }
+  const showVoiceButton =
+    speechAvailable &&
+    viewMode === ViewMode.EXPENSES &&
+    !isReadOnly &&
+    Boolean(settings)
+
   return (
     <div className="mx-auto min-h-dvh w-full max-w-[480px] px-4 pb-28">
       <Header
@@ -1295,6 +1353,12 @@ export function HomePage() {
         onRequestNextPeriod={handleRequestNextPeriod}
         advancingPeriod={isAdvancing}
         pendingMercadoPagoCount={pendingRecordsCount}
+        onVoiceExpense={
+          showVoiceButton
+            ? () => setVoiceOpen((open) => !open)
+            : undefined
+        }
+        voiceDisabled={mutationsLocked}
       />
 
       {!isOnline && (
@@ -1563,6 +1627,15 @@ export function HomePage() {
           void handleAmountSubmit(amount, currency, categoryName, _account, customRate)
         }
         onCancel={() => setAmountMode(null)}
+      />
+
+      <VoiceExpenseFlow
+        open={voiceOpen}
+        context={voiceContext}
+        accountingCurrency={accountingCurrency}
+        exchangeRates={rates}
+        onCancel={() => setVoiceOpen(false)}
+        onConfirm={(draft) => void handleVoiceConfirm(draft)}
       />
 
       <Modal
