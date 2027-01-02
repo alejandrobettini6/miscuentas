@@ -175,6 +175,32 @@ describe('ExpenseService', () => {
     expect(updated.usdAmount).toBe(-25)
   })
 
+  it('al cambiar de cuenta recalcula la cotización de esa cuenta', () => {
+    const created = ExpenseService.buildExpense(
+      'u',
+      {
+        periodId: PERIOD_ID,
+        accountType: AccountType.WHITE,
+        category: Category.SUPER,
+        originalAmount: 2000,
+        originalCurrency: Currency.ARS,
+      },
+      settings,
+    )
+    const updated = ExpenseService.updateExpense(
+      created,
+      {
+        originalAmount: 2000,
+        originalCurrency: Currency.ARS,
+        accountType: AccountType.CASH,
+      },
+      settings,
+    )
+    expect(updated.accountType).toBe(AccountType.CASH)
+    expect(updated.exchangeRate).toBe(1200)
+    expect(updated.usdAmount).toBe(1.67)
+  })
+
   it('rechaza moneda deshabilitada', () => {
     const onlyArs = testSettings({ enabledCurrencies: [Currency.ARS] })
     expect(() =>

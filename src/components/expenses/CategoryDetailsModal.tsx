@@ -15,6 +15,8 @@ interface CategoryDetailsModalProps {
   open: boolean
   row: CategoryRow | null
   accountType: AccountType
+  /** Vista Totales: lista movimientos de Blanco y Negro e indica la cuenta. */
+  combined?: boolean
   items: Expense[]
   totalWhite: number
   totalCash: number
@@ -35,6 +37,7 @@ export function CategoryDetailsModal({
   open,
   row,
   accountType,
+  combined = false,
   items,
   totalWhite,
   totalCash,
@@ -66,10 +69,14 @@ export function CategoryDetailsModal({
     <Modal open={open} title={row.label} onClose={onClose}>
       <div className="mb-4 space-y-1">
         <p className="text-base text-[var(--muted)]">
-          {showTripBreakdown ? 'Total del viaje' : `Total en ${ACCOUNT_LABELS[accountType]}`}{' '}
+          {showTripBreakdown
+            ? 'Total del viaje'
+            : combined
+              ? 'Total'
+              : `Total en ${ACCOUNT_LABELS[accountType]}`}{' '}
           <span className="font-semibold text-[var(--text)]">
             {formatMoneyLabel(
-              showTripBreakdown ? totalWhite + totalCash : accountTotal,
+              showTripBreakdown || combined ? totalWhite + totalCash : accountTotal,
               accountingCurrency,
             )}
           </span>
@@ -129,7 +136,9 @@ export function CategoryDetailsModal({
         </p>
       ) : items.length === 0 ? (
         <p className="mb-4 text-sm text-[var(--muted)]">
-          Sin movimientos en {ACCOUNT_LABELS[accountType]}
+          {combined
+            ? 'Sin movimientos'
+            : `Sin movimientos en ${ACCOUNT_LABELS[accountType]}`}
         </p>
       ) : (
         <ul className="mb-4 max-h-72 space-y-3 overflow-y-auto">
@@ -153,6 +162,11 @@ export function CategoryDetailsModal({
                       )}
                     </span>
                   </div>
+                  {combined && (
+                    <p className="mt-1 text-sm font-medium text-[var(--text)]">
+                      {ACCOUNT_LABELS[expense.accountType]}
+                    </p>
+                  )}
                   {detail && (
                     <p className="mt-1 break-words text-sm font-medium text-[var(--text)]">
                       {detail}

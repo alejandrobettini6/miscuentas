@@ -115,6 +115,9 @@ export class CategoryAggregator {
         rates,
         customCategories,
       )
+      const lastExpense = latest(
+        expenses.filter((expense) => matchesRow(expense, row, customCategories)),
+      )
       byKey.set(key, {
         category: row.category,
         description: row.description,
@@ -123,6 +126,7 @@ export class CategoryAggregator {
         totalWhite,
         totalCash,
         totalCombined: round(totalWhite + totalCash),
+        lastExpense,
       })
     }
 
@@ -160,6 +164,19 @@ export class CategoryAggregator {
   ): Expense[] {
     return expenses
       .filter((e) => e.accountType === accountType)
+      .filter((e) => matchesRow(e, row, customCategories))
+      .sort(
+        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+      )
+  }
+
+  /** Gastos de una fila de categoría en Blanco y Negro (vista Totales). */
+  static expensesForCombinedRow(
+    expenses: Expense[],
+    row: Pick<CategoryRow, 'category' | 'description' | 'isOtrosGrande'>,
+    customCategories: string[] = [],
+  ): Expense[] {
+    return expenses
       .filter((e) => matchesRow(e, row, customCategories))
       .sort(
         (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),

@@ -749,11 +749,15 @@ Visualmente solamente se muestran acumulados.
 
 ## Pestaña Totales (gastos del mes)
 
-Disponible solo si la cuenta tiene **Blanco y Negro** habilitados a la vez.
+Disponible solo si la cuenta tiene **Blanco y Negro** habilitados a la vez. En ese caso es la primera pestaña, seguida de Blanco y Negro.
 
 Muestra cada categoría con el total **combinado** (Blanco + Negro) y, debajo en texto secundario, el desglose por cuenta.
 
-No permite registrar gastos, ni abrir el detalle de movimientos. El usuario debe usar las pestañas Blanco o Negro para eso.
+Permite registrar, ver detalles, editar y eliminar gastos. El alta pide elegir Blanco o Negro con un control visible (no un dropdown) y después sigue el mismo flujo de monto, categoría, detalle y moneda. El movimiento queda en la cuenta elegida y se refleja en Totales.
+
+El detalle muestra los movimientos de Blanco y de Negro, e indica la cuenta de cada uno. En un mes vencido, ver detalles sigue disponible y editar/eliminar no.
+
+Editar y eliminar actúan sobre el último movimiento de la categoría en cualquiera de las dos cuentas. La UI muestra de qué cuenta es ese movimiento. En la edición desde Totales, la cuenta se ve y se puede cambiar con el mismo control visible Blanco/Negro.
 
 Los totales por categoría deben seguir cumpliendo las igualdades de consistencia: la suma de filas combinadas coincide con Total Gastado; la suma de la columna Blanco (resp. Negro) coincide con Total Blanco (resp. Negro).
 

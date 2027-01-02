@@ -67,7 +67,12 @@ import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
 import { Tabs } from '@/components/ui/Tabs'
 import { ViewTabs } from '@/components/ui/ViewTabs'
-import { CATEGORY_LABELS, DEFAULT_SETTINGS, FIXED_CATEGORIES } from '@/constants/categories'
+import {
+  ACCOUNT_LABELS,
+  CATEGORY_LABELS,
+  DEFAULT_SETTINGS,
+  FIXED_CATEGORIES,
+} from '@/constants/categories'
 import { useAuthContext } from '@/contexts/AuthContext'
 import { useSettingsContext } from '@/contexts/SettingsContext'
 import { useAmountsVisibility } from '@/hooks/useAmountsVisibility'
@@ -192,6 +197,9 @@ export function HomePage() {
     AccountType.WHITE,
     AccountType.CASH,
   ]
+  const orderedEnabledAccounts = [AccountType.WHITE, AccountType.CASH].filter(
+    (account) => enabledAccounts.includes(account),
+  )
   const enabledCurrencies = settings?.enabledCurrencies ?? [
     Currency.USD,
     Currency.ARS,
@@ -700,6 +708,63 @@ export function HomePage() {
     [isReadOnly, isTotalsView],
   )
 
+  const combinedRowAsCategoryRow = useCallback(
+    (row: CombinedCategoryRow): CategoryRowModel => ({
+      category: row.category,
+      description: row.description,
+      label: row.label,
+      totalUsd: row.totalCombined,
+      lastExpense: row.lastExpense,
+      isOtrosGrande: row.isOtrosGrande,
+    }),
+    [],
+  )
+
+  const handleRegisterCombinedRow = useCallback(
+    (row: CombinedCategoryRow) => {
+      if (isReadOnly) return
+      setAmountMode({
+        type: 'create',
+        row: {
+          ...combinedRowAsCategoryRow(row),
+          lastExpense: null,
+        },
+      })
+    },
+    [combinedRowAsCategoryRow, isReadOnly],
+  )
+
+  const handleEditCombinedRow = useCallback(
+    (row: CombinedCategoryRow) => {
+      if (isReadOnly || !row.lastExpense || isTripMergedExpense(row.lastExpense.id)) {
+        return
+      }
+      setAmountMode({
+        type: 'edit',
+        row: combinedRowAsCategoryRow(row),
+        expense: row.lastExpense,
+      })
+    },
+    [combinedRowAsCategoryRow, isReadOnly, isTripMergedExpense],
+  )
+
+  const handleDeleteCombinedRow = useCallback(
+    (row: CombinedCategoryRow) => {
+      if (isReadOnly || !row.lastExpense || isTripMergedExpense(row.lastExpense.id)) {
+        return
+      }
+      setDeleteTarget(row.lastExpense)
+    },
+    [isReadOnly, isTripMergedExpense],
+  )
+
+  const handleRemoveCombinedCategoryRow = useCallback(
+    (row: CombinedCategoryRow) => {
+      setRemoveCategoryTarget(combinedRowAsCategoryRow(row))
+    },
+    [combinedRowAsCategoryRow],
+  )
+
   const handleEditRow = useCallback(
     (row: CategoryRowModel) => {
       if (isReadOnly || !row.lastExpense || isTripMergedExpense(row.lastExpense.id)) return
@@ -740,12 +805,15 @@ export function HomePage() {
     [rowKey],
   )
 
-  const handleViewDetailsRow = useCallback(
-    (row: CategoryRowModel) => {
-      if (isTotalsView) return
-      setDetailsRow(row)
+  const handleViewDetailsRow = useCallback((row: CategoryRowModel) => {
+    setDetailsRow(row)
+  }, [])
+
+  const handleViewDetailsCombinedRow = useCallback(
+    (row: CombinedCategoryRow) => {
+      setDetailsRow(combinedRowAsCategoryRow(row))
     },
-    [isTotalsView],
+    [combinedRowAsCategoryRow],
   )
 
   const mergedTripForDetails = useMemo(() => {
@@ -865,13 +933,20 @@ export function HomePage() {
 
   const detailsItems = useMemo(() => {
     if (!detailsRow) return []
+    if (isTotalsView) {
+      return CategoryAggregator.expensesForCombinedRow(
+        visibleExpenses,
+        detailsRow,
+        customCategories,
+      )
+    }
     return CategoryAggregator.expensesForRow(
       visibleExpenses,
       activeAccountType,
       detailsRow,
       customCategories,
     )
-  }, [detailsRow, visibleExpenses, activeAccountType, customCategories])
+  }, [detailsRow, visibleExpenses, activeAccountType, customCategories, isTotalsView])
 
   const detailsAccountTotals = useMemo(() => {
     if (!detailsRow) return { totalWhite: 0, totalCash: 0 }
@@ -926,6 +1001,7 @@ export function HomePage() {
             originalAmount: amount,
             originalCurrency: currency,
             customExchangeRate: customExchangeRate ?? null,
+            accountType: _accountTypeFromSheet ?? mode.expense.accountType,
           },
         })
         toast.success('Movimiento actualizado')
@@ -1317,8 +1393,8 @@ export function HomePage() {
       {isTotalsView && (
         <p className="mt-3 rounded-xl bg-[var(--surface-2)] px-3 py-2 text-sm text-[var(--muted)]">
           <span className="font-medium text-[var(--text)]">Totales por categoría.</span>{' '}
-          La suma incluye Blanco y Negro. Para cargar gastos o ver movimientos, elegí la pestaña
-          Blanco o Negro.
+          La suma incluye Blanco y Negro. El detalle muestra los movimientos de ambas
+          cuentas e indica si cada uno es de Blanco o Negro.
         </p>
       )}
 
@@ -1337,14 +1413,36 @@ export function HomePage() {
                 : 'Sin categorías'}
             </p>
           ) : (
-            (isSearching ? filteredCombinedRows : combinedRows).map((row) => (
-              <TotalsCategoryRow
-                key={combinedRowKey(row)}
-                row={row}
-                accountingCurrency={accountingCurrency}
-                amountsHidden={amountsHidden}
-              />
-            ))
+            <>
+              {(isSearching ? filteredCombinedRows : combinedRows).map((row) => (
+                <TotalsCategoryRow
+                  key={combinedRowKey(row)}
+                  row={row}
+                  accountingCurrency={accountingCurrency}
+                  rates={rates}
+                  amountsHidden={amountsHidden}
+                  disabled={mutationsLocked}
+                  readOnly={isReadOnly}
+                  lastExpenseLocked={
+                    row.lastExpense ? isTripMergedExpense(row.lastExpense.id) : false
+                  }
+                  canRemoveCategory={canRemoveCustomCategory(
+                    combinedRowAsCategoryRow(row),
+                  )}
+                  onRegister={handleRegisterCombinedRow}
+                  onViewDetails={handleViewDetailsCombinedRow}
+                  onEdit={handleEditCombinedRow}
+                  onDelete={handleDeleteCombinedRow}
+                  onRemoveCategory={handleRemoveCombinedCategoryRow}
+                />
+              ))}
+              {!isReadOnly && !isSearching && (
+                <AddCategoryRow
+                  disabled={mutationsLocked || isReadOnly}
+                  onAdd={handleAddCategory}
+                />
+              )}
+            </>
           )
         ) : isSearching ? (
           searchResults.length === 0 ? (
@@ -1418,7 +1516,9 @@ export function HomePage() {
         open={amountMode !== null}
         title={
           amountMode?.type === 'edit'
-            ? `Editar ${amountMode.row.label}`
+            ? isTotalsView
+              ? `Editar ${amountMode.row.label} · ${ACCOUNT_LABELS[amountMode.expense.accountType]}`
+              : `Editar ${amountMode.row.label}`
             : amountMode
               ? amountMode.row.label
               : ''
@@ -1438,7 +1538,21 @@ export function HomePage() {
         showDetail={showDetail}
         accountingCurrency={accountingCurrency}
         exchangeRates={rates}
-        activeAccountType={activeAccountType}
+        activeAccountType={
+          amountMode?.type === 'edit'
+            ? amountMode.expense.accountType
+            : activeAccountType
+        }
+        showAccountToggle={isTotalsView && amountMode !== null}
+        enabledAccounts={orderedEnabledAccounts}
+        initialAccountType={
+          amountMode?.type === 'edit'
+            ? amountMode.expense.accountType
+            : (orderedEnabledAccounts[0] ?? AccountType.WHITE)
+        }
+        accountToggleLabel={
+          amountMode?.type === 'edit' ? 'Cuenta' : 'Dónde registrar'
+        }
         allowCustomExchangeRate={settings ? needsExchangeRates(settings) : false}
         initialCustomExchangeRate={
           amountMode?.type === 'edit' && amountMode.expense.customExchangeRate != null
@@ -1458,7 +1572,9 @@ export function HomePage() {
         onClose={() => setDeleteTarget(null)}
       >
         <p className="mb-4 text-[var(--muted)]">
-          ¿Eliminar el último movimiento?
+          {isTotalsView && deleteTarget
+            ? `¿Eliminar el último movimiento de ${ACCOUNT_LABELS[deleteTarget.accountType]}?`
+            : '¿Eliminar el último movimiento?'}
         </p>
         <div className="flex gap-3">
           <Button
@@ -1585,6 +1701,7 @@ export function HomePage() {
             open
             row={detailsRow}
             accountType={activeAccountType}
+            combined={isTotalsView}
             items={detailsItems}
             totalWhite={
               mergedTripForDetails && tripBreakdown

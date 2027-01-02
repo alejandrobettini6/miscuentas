@@ -5,10 +5,12 @@ interface TabsProps {
   value: ExpenseAccountView
   onChange: (value: ExpenseAccountView) => void
   enabledAccounts?: AccountType[]
-  /** Tercer segmento Totales (solo lectura); requiere Blanco y Negro habilitados. */
+  /** Segmento Totales; requiere Blanco y Negro habilitados. Va primero. */
   showTotals?: boolean
   disabled?: boolean
 }
+
+const ACCOUNT_TAB_ORDER: AccountType[] = [AccountType.WHITE, AccountType.CASH]
 
 export function Tabs({
   value,
@@ -27,14 +29,18 @@ export function Tabs({
     )
   }
 
-  const segments: { id: ExpenseAccountView; label: string }[] = enabledAccounts.map(
-    (account) => ({
-      id: account,
-      label: ACCOUNT_LABELS[account],
-    }),
+  const orderedAccounts = ACCOUNT_TAB_ORDER.filter((account) =>
+    enabledAccounts.includes(account),
   )
+  const segments: { id: ExpenseAccountView; label: string }[] = []
   if (showTotals) {
     segments.push({ id: 'TOTALS', label: 'Totales' })
+  }
+  for (const account of orderedAccounts) {
+    segments.push({
+      id: account,
+      label: ACCOUNT_LABELS[account],
+    })
   }
 
   return (

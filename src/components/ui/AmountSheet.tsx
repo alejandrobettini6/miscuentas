@@ -25,6 +25,7 @@ interface AmountSheetProps {
   showAccountToggle?: boolean
   enabledAccounts?: AccountType[]
   initialAccountType?: AccountType
+  accountToggleLabel?: string
   showIncomeDetail?: boolean
   initialDetail?: string
   accountingCurrency?: Currency
@@ -55,6 +56,7 @@ export function AmountSheet({
   showAccountToggle = false,
   enabledAccounts = [AccountType.WHITE, AccountType.CASH],
   initialAccountType = AccountType.WHITE,
+  accountToggleLabel = 'Dónde registrar',
   showIncomeDetail = false,
   initialDetail = '',
   accountingCurrency,
@@ -248,31 +250,36 @@ export function AmountSheet({
         <h2 className="mb-4 text-lg font-semibold">{title}</h2>
 
         {showAccountSelector ? (
-          <div
-            className="mb-4 grid gap-1 rounded-xl bg-[var(--fill)] p-1"
-            style={{
-              gridTemplateColumns: `repeat(${enabledAccounts.length}, minmax(0, 1fr))`,
-            }}
-            role="group"
-            aria-label="Cuenta"
-          >
-            {enabledAccounts.map((item) => (
-              <button
-                key={item}
-                type="button"
-                aria-label={ACCOUNT_LABELS[item]}
-                aria-pressed={accountType === item}
-                className={`min-h-10 rounded-lg font-semibold ${
-                  accountType === item
-                    ? 'bg-[var(--segment-active)] text-[var(--text)] shadow-sm'
-                    : 'text-[var(--muted)]'
-                }`}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => setAccountType(item)}
-              >
-                {ACCOUNT_LABELS[item]}
-              </button>
-            ))}
+          <div className="mb-4">
+            <p className="mb-2 text-sm font-medium text-[var(--text)]">
+              {accountToggleLabel}
+            </p>
+            <div
+              className="grid gap-1 rounded-xl bg-[var(--fill)] p-1"
+              style={{
+                gridTemplateColumns: `repeat(${enabledAccounts.length}, minmax(0, 1fr))`,
+              }}
+              role="group"
+              aria-label={accountToggleLabel}
+            >
+              {enabledAccounts.map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  aria-label={ACCOUNT_LABELS[item]}
+                  aria-pressed={accountType === item}
+                  className={`min-h-10 rounded-lg font-semibold ${
+                    accountType === item
+                      ? 'bg-[var(--segment-active)] text-[var(--text)] shadow-sm'
+                      : 'text-[var(--muted)]'
+                  }`}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => setAccountType(item)}
+                >
+                  {ACCOUNT_LABELS[item]}
+                </button>
+              ))}
+            </div>
           </div>
         ) : showAccountToggle ? (
           <p className="mb-4 text-center text-sm font-medium text-[var(--muted)]">
